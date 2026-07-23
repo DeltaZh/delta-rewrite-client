@@ -1,8 +1,8 @@
-# 百炼图文仿写客户端
+# delta_rewrite_client
 
-Electron 桌面端：抖音 / 小红书登录解析 → 文案润色 / 仿写 → `qwen-image-2.0` 生图 → 导出后由人工发布。
+Electron 桌面端：抖音 / 小红书登录解析 → 文案润色 / 仿写 → 生图 → 导出后由人工发布。
 
-当前版本：**v0.2.0**
+当前版本：**v0.3.0**
 
 ## 功能概览
 
@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-1. 「设置」填写[阿里云百炼](https://bailian.console.aliyun.com/) API Key  
+1. 「设置」填写模型服务 API Key（当前为[阿里云百炼](https://bailian.console.aliyun.com/)）  
 2. 「平台登录」登录抖音 / 小红书（解析链接需要）  
 3. 工作台粘贴链接解析，或手动贴文案 / 上传图后开始仿写  
 
@@ -49,7 +49,7 @@ npm run dist:mac
 ## 数据与安全
 
 - API Key 使用 Electron `safeStorage` 加密保存在本机，**不会**打进安装包  
-- 账单与余额请在设置页打开「百炼控制台」查看  
+- 账单与余额请在设置页打开对应服务控制台查看  
 - 备份默认不含 API Key；换机后需重新填写 Key  
 - 请勿将 `.env`、真实密钥提交到仓库
 

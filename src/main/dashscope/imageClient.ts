@@ -5,7 +5,7 @@ import { getApiKey } from '../keyStore'
 import { ImageMode, ParsedImage, PromptPack, TempPromptRules } from '../../shared/types'
 import { withDataUrl } from '../parse/toDataUrl'
 import { assembleImagePrompts } from '../../shared/promptAssemble'
-import { mapBailianError } from './errors'
+import { mapProviderError } from './errors'
 
 const ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
@@ -173,7 +173,7 @@ async function generateOne(options: {
 
   if (!res.ok) {
     const errText = await res.text()
-    throw new Error(mapBailianError(res.status, errText, '生图'))
+    throw new Error(mapProviderError(res.status, errText, '生图'))
   }
 
   const json = (await res.json()) as {

@@ -1,6 +1,7 @@
 # 清理应用用户数据，保留 backups 并打开，供用户手动删除备份
 $ErrorActionPreference = 'SilentlyContinue'
-$names = @('百炼图文仿写', 'bailian-rewrite-client')
+# 含当前与历史目录名
+$names = @('图文仿写', 'delta_rewrite_client', '百炼图文仿写', 'bailian-rewrite-client')
 $opened = $false
 
 foreach ($name in $names) {
@@ -20,19 +21,12 @@ foreach ($name in $names) {
   }
 }
 
-# 清理可能存在的本地缓存目录
 foreach ($name in $names) {
-  foreach ($base in @($env:LOCALAPPDATA, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
-    $p = Join-Path $base $name
-    if (Test-Path -LiteralPath $p) {
-      # Programs 下是安装目录，不要在这里删安装文件（由 Uninstall.exe 负责）
-      if ($base -eq $env:LOCALAPPDATA -and $p -notmatch '\\Programs\\') {
-        # 仅删 LOCALAPPDATA\产品名（若 Electron 写过缓存）
-        Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue |
-          Where-Object { $_.Name -in @('Cache', 'Code Cache', 'GPUCache', 'logs') } |
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-      }
-    }
+  $p = Join-Path $env:LOCALAPPDATA $name
+  if (Test-Path -LiteralPath $p) {
+    Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -in @('Cache', 'Code Cache', 'GPUCache', 'logs') } |
+      Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 

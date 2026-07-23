@@ -101,7 +101,7 @@ export interface BackupSectionsPayload {
 }
 
 export interface BackupFile {
-  format: 'bailian-rewrite-backup'
+  format: 'delta-rewrite-backup' | 'bailian-rewrite-backup'
   /** 1=旧版 JSON+base64；2=zip（资源为文件） */
   version: 1 | 2
   createdAt: string
@@ -283,7 +283,7 @@ export function isBackupFile(data: unknown): data is BackupFile {
   if (!data || typeof data !== 'object') return false
   const obj = data as BackupFile
   return (
-    obj.format === 'bailian-rewrite-backup' &&
+    (obj.format === 'delta-rewrite-backup' || obj.format === 'bailian-rewrite-backup') &&
     (obj.version === 1 || obj.version === 2) &&
     !!obj.sections
   )

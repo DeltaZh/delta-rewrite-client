@@ -1,7 +1,7 @@
 import { getApiKey } from '../keyStore'
 import { ChatMessage, Platform, PromptPack, TempPromptRules, TextMode } from '../../shared/types'
 import { assembleTextSystemPrompt } from '../../shared/promptAssemble'
-import { mapBailianError } from './errors'
+import { mapProviderError } from './errors'
 
 const BASE = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
 
@@ -59,7 +59,7 @@ export async function chatCompletion(options: {
 
   if (!res.ok) {
     const errText = await res.text()
-    throw new Error(mapBailianError(res.status, errText, '文本'))
+    throw new Error(mapProviderError(res.status, errText, '文本'))
   }
 
   const reader = res.body?.getReader()

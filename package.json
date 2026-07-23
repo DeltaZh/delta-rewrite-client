@@ -1,7 +1,7 @@
 {
-  "name": "bailian-rewrite-client",
-  "version": "0.2.0",
-  "description": "阿里云百炼图文仿写客户端",
+  "name": "delta_rewrite_client",
+  "version": "0.3.0",
+  "description": "图文仿写桌面客户端",
   "main": "./out/main/index.js",
   "author": "Delta",
   "license": "MIT",
@@ -34,8 +34,9 @@
     "vite": "^6.0.7"
   },
   "build": {
-    "appId": "com.local.bailian-rewrite-client",
-    "productName": "百炼图文仿写",
+    "appId": "com.delta.rewrite-client",
+    "productName": "图文仿写",
+    "artifactName": "delta-rewrite-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -55,14 +56,16 @@
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh",
-      "uninstallDisplayName": "卸载 百炼图文仿写"
+      "uninstallDisplayName": "卸载 图文仿写",
+      "artifactName": "delta-rewrite-${version}-win-${arch}-setup.${ext}"
     },
     "compression": "maximum",
     "removePackageScripts": true,
     "mac": {
       "target": [
         "dmg"
-      ]
+      ],
+      "artifactName": "delta-rewrite-${version}-mac-${arch}.${ext}"
     }
   }
 }

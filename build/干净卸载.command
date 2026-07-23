@@ -1,8 +1,8 @@
 #!/bin/bash
-# 百炼图文仿写 - macOS 干净卸载（放在 .app 同级目录）
+# 图文仿写 - macOS 干净卸载（放在 .app 同级目录）
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_NAME="百炼图文仿写"
+APP_NAME="图文仿写"
 APP_PATH="$DIR/${APP_NAME}.app"
 
 echo ""
@@ -34,7 +34,6 @@ wipe_support() {
   local root="$1"
   [[ -d "$root" ]] || return 0
   open_backups "$root"
-  # 删除除 backups 外的全部内容
   shopt -s dotglob nullglob
   for item in "$root"/*; do
     base="$(basename "$item")"
@@ -47,16 +46,19 @@ wipe_support() {
 }
 
 OPENED=0
+# 当前与历史目录名一并清理
 wipe_support "$HOME/Library/Application Support/${APP_NAME}"
+wipe_support "$HOME/Library/Application Support/delta_rewrite_client"
 wipe_support "$HOME/Library/Application Support/bailian-rewrite-client"
+wipe_support "$HOME/Library/Application Support/百炼图文仿写"
 
-# 缓存 / 日志
 rm -rf "$HOME/Library/Caches/${APP_NAME}" \
+  "$HOME/Library/Caches/delta_rewrite_client" \
   "$HOME/Library/Caches/bailian-rewrite-client" \
   "$HOME/Library/Logs/${APP_NAME}" \
+  "$HOME/Library/Logs/delta_rewrite_client" \
   "$HOME/Library/Logs/bailian-rewrite-client" 2>/dev/null || true
 
-# 移除应用程序
 if [[ -d "$APP_PATH" ]]; then
   echo "正在将 ${APP_NAME}.app 移到废纸篓…"
   if command -v osascript >/dev/null 2>&1; then

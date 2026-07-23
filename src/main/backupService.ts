@@ -126,7 +126,7 @@ function writeBackupZip(filePath: string, kind: 'auto' | 'manual', sections: Bac
   }
 
   const manifest: BackupFile = {
-    format: 'bailian-rewrite-backup',
+    format: 'delta-rewrite-backup',
     version: 2,
     createdAt: new Date().toISOString(),
     kind,
@@ -147,7 +147,7 @@ function readBackupFromFile(filePath: string): BackupFile {
       throw new Error('不是有效的备份压缩包')
     }
     if (raw.sections.tasks?.assets?.length) {
-      const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bailian-backup-'))
+      const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'delta-rewrite-backup-'))
       raw.sections.tasks.assets = raw.sections.tasks.assets.map((a) => {
         const zipPath = `assets/${a.taskId}/${a.relativePath}`.replace(/\\/g, '/')
         const zEntry = zip.getEntry(zipPath)
@@ -164,7 +164,7 @@ function readBackupFromFile(filePath: string): BackupFile {
 
   const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as unknown
   if (!isBackupFile(raw)) {
-    throw new Error('不是有效的备份文件（需要 bailian-rewrite-backup）')
+    throw new Error('不是有效的备份文件（需要 delta-rewrite-backup）')
   }
   return raw
 }
@@ -174,7 +174,7 @@ export function createBackupObject(
   selected: Partial<Record<BackupSectionId, boolean>>
 ): BackupFile {
   return {
-    format: 'bailian-rewrite-backup',
+    format: 'delta-rewrite-backup',
     version: 2,
     createdAt: new Date().toISOString(),
     kind,
@@ -239,7 +239,7 @@ export async function exportBackupDialog(
   }
   const result = await dialog.showSaveDialog({
     title: '导出备份',
-    defaultPath: `bailian-rewrite-backup-${stamp()}.zip`,
+    defaultPath: `delta-rewrite-backup-${stamp()}.zip`,
     filters: [{ name: 'Backup ZIP', extensions: ['zip'] }]
   })
   if (result.canceled || !result.filePath) return null

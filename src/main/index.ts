@@ -16,7 +16,7 @@ function createWindow(): void {
     minWidth: 720,
     minHeight: 560,
     show: false,
-    title: '百炼图文仿写',
+    title: '图文仿写',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
