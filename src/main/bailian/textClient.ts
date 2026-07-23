@@ -1,22 +1,9 @@
 import { getApiKey } from '../keyStore'
-import { ChatMessage, Platform, TextMode } from '../../shared/types'
+import { ChatMessage, Platform, PromptPack, TempPromptRules, TextMode } from '../../shared/types'
+import { assembleTextSystemPrompt } from '../../shared/promptAssemble'
 import { mapBailianError } from './errors'
 
 const BASE = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
-
-function systemPrompt(platform: Platform | undefined, mode: TextMode): string {
-  const platformHint =
-    platform === 'douyin'
-      ? '目标平台是抖音图文：短句、开头钩子、节奏快，适度口语。'
-      : platform === 'xiaohongshu'
-        ? '目标平台是小红书：种草感、分段清晰、可适度 emoji，保留关键卖点。'
-        : '按中文社交媒体图文习惯写作。'
-
-  if (mode === 'polish') {
-    return `你是中文内容编辑。请在保留原信息点与事实的前提下润色表达，避免空话。${platformHint}只输出成稿正文，不要解释。`
-  }
-  return `你是中文社媒文案仿写助手。请基于原文信息重新组织表达，避免逐句照抄独特金句，形成可发布的新文案。${platformHint}只输出成稿正文，不要解释。`
-}
 
 export interface TextUsage {
   promptTokens: number
@@ -28,10 +15,18 @@ export async function rewriteText(options: {
   platform?: Platform
   mode: TextMode
   sourceContent: string
+  promptPack: PromptPack
+  tempRules?: TempPromptRules
   onChunk?: (text: string) => void
 }): Promise<{ text: string; usage: TextUsage }> {
+  const system = assembleTextSystemPrompt({
+    pack: options.promptPack,
+    mode: options.mode,
+    platform: options.platform,
+    tempText: options.tempRules?.text
+  })
   const messages: ChatMessage[] = [
-    { role: 'system', content: systemPrompt(options.platform, options.mode) },
+    { role: 'system', content: system },
     {
       role: 'user',
       content: `请处理以下原文：\n\n${options.sourceContent}`

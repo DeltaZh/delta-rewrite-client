@@ -1,6 +1,6 @@
 {
   "name": "bailian-rewrite-client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "阿里云百炼图文仿写客户端",
   "main": "./out/main/index.js",
   "author": "local",
@@ -16,12 +16,13 @@
     "dist:clean": "npm run dist && npm run clean:release"
   },
   "dependencies": {
-    "keytar": "^7.9.0",
+    "adm-zip": "^0.6.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "uuid": "^11.1.0"
   },
   "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@types/uuid": "^10.0.0",
@@ -36,8 +37,10 @@
     "appId": "com.local.bailian-rewrite-client",
     "productName": "百炼图文仿写",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
+    "afterPack": "build/afterPack.cjs",
     "files": [
       "out/**/*",
       "package.json"
@@ -50,7 +53,9 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh",
+      "uninstallDisplayName": "卸载 百炼图文仿写"
     },
     "compression": "maximum",
     "removePackageScripts": true,

@@ -2,14 +2,19 @@ import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron'
 import { IpcChannels } from '../shared/ipcChannels'
 import type {
   AppConfig,
+  BackupFile,
+  BackupSectionId,
   ImageMode,
   ParsedImage,
   Platform,
+  RestoreMode,
   TaskRecord,
+  TempPromptRules,
   TextMode,
   ThemeId,
   UsageTotals
 } from '../shared/types'
+import type { BackupSectionsPayload } from '../shared/backup'
 
 const api = {
   getConfig: (): Promise<AppConfig> => ipcRenderer.invoke(IpcChannels.configGet),
@@ -44,6 +49,7 @@ const api = {
     textMode: TextMode
     imageMode: ImageMode
     imageCount: number
+    tempRules?: TempPromptRules
   }): Promise<TaskRecord> => ipcRenderer.invoke(IpcChannels.rewriteStart, payload),
   chatRewrite: (taskId: string, userMessage: string): Promise<TaskRecord> =>
     ipcRenderer.invoke(IpcChannels.rewriteChat, { taskId, userMessage }),
@@ -52,8 +58,29 @@ const api = {
   exportTask: (taskId: string): Promise<string | null> =>
     ipcRenderer.invoke(IpcChannels.exportTask, taskId),
   getUsage: (): Promise<UsageTotals> => ipcRenderer.invoke(IpcChannels.usageGet),
-  refreshBalance: (): Promise<{ available: boolean; message: string; consoleUrl: string }> =>
-    ipcRenderer.invoke(IpcChannels.balanceRefresh),
+  exportBackup: (
+    selected: Partial<Record<BackupSectionId, boolean>>
+  ): Promise<string | null> => ipcRenderer.invoke(IpcChannels.backupExport, selected),
+  importBackupPick: (): Promise<{
+    path: string
+    backup: BackupFile
+    availableSections: BackupSectionId[]
+  } | null> => ipcRenderer.invoke(IpcChannels.backupImportPick),
+  restoreBackup: (options: {
+    sections: BackupSectionsPayload
+    selected: Partial<Record<BackupSectionId, boolean>>
+    mode: RestoreMode
+  }): Promise<AppConfig> => ipcRenderer.invoke(IpcChannels.backupRestore, options),
+  openBackupsFolder: (): Promise<string> => ipcRenderer.invoke(IpcChannels.backupOpenFolder),
+  runAutoBackup: (): Promise<{ skipped: boolean; reason?: string; path?: string }> =>
+    ipcRenderer.invoke(IpcChannels.backupRunAuto),
+  listAutoBackups: (): Promise<Array<{ name: string; path: string; mtime: string }>> =>
+    ipcRenderer.invoke(IpcChannels.backupListAuto),
+  saveImageAs: (payload: {
+    localPath?: string
+    dataUrl?: string
+    defaultName?: string
+  }): Promise<string | null> => ipcRenderer.invoke(IpcChannels.saveImageAs, payload),
   onStreamChunk: (cb: (payload: { taskId: string; chunk: string }) => void): (() => void) => {
     const listener = (_: IpcRendererEvent, payload: { taskId: string; chunk: string }) => cb(payload)
     ipcRenderer.on(IpcChannels.rewriteStreamChunk, listener)

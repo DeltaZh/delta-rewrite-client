@@ -23,6 +23,8 @@ npm run dist
 
 ## 说明
 
-- API Key 使用系统钥匙串（keytar）本机保存  
+- API Key 使用 Electron `safeStorage` 加密保存在本机  
+
 - 四主题可切换并持久化  
-- 余额查询若接口不可用，会引导打开百炼控制台  
+- 账单与余额请在设置页打开「百炼控制台」查看  
+

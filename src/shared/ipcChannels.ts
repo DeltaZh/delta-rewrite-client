@@ -22,6 +22,12 @@ export const IpcChannels = {
   rewritePhase: 'rewrite:phase',
   exportTask: 'task:export',
   usageGet: 'usage:get',
-  balanceRefresh: 'balance:refresh',
-  pickImages: 'dialog:pickImages'
+  pickImages: 'dialog:pickImages',
+  backupExport: 'backup:export',
+  backupImportPick: 'backup:importPick',
+  backupRestore: 'backup:restore',
+  backupOpenFolder: 'backup:openFolder',
+  backupRunAuto: 'backup:runAuto',
+  backupListAuto: 'backup:listAuto',
+  saveImageAs: 'dialog:saveImageAs'
 } as const

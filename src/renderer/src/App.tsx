@@ -7,6 +7,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { LoginPage } from './components/LoginPage'
 import { Workbench } from './components/Workbench'
 import { HistoryPage } from './components/HistoryPage'
+import { RulesPage } from './components/RulesPage'
 import './styles/themes.css'
 import './styles/layout.css'
 
@@ -23,9 +24,9 @@ export default function App(): JSX.Element {
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG)
   const [hasKey, setHasKey] = useState(false)
   const [sessionUsage, setSessionUsage] = useState<UsageTotals>(emptyUsage())
-  const [balanceMessage, setBalanceMessage] = useState('余额以百炼控制台为准')
   const [activeTask, setActiveTask] = useState<TaskRecord | null>(null)
   const [workbenchKey, setWorkbenchKey] = useState(0)
+  const [workbenchDirty, setWorkbenchDirty] = useState(false)
 
   const refresh = useCallback(async () => {
     const [cfg, key] = await Promise.all([window.api.getConfig(), window.api.hasApiKey()])
@@ -59,7 +60,14 @@ export default function App(): JSX.Element {
         collapsed={layout === 'medium'}
         onNavigate={setPage}
         onNewTask={() => {
+          if (workbenchDirty || activeTask) {
+            const ok = window.confirm(
+              '确定开始新任务？\n当前工作台中的素材、结果和未保存改动将被清空。'
+            )
+            if (!ok) return
+          }
           setActiveTask(null)
+          setWorkbenchDirty(false)
           setWorkbenchKey((k) => k + 1)
           setSessionUsage(emptyUsage())
           setPage('workbench')
@@ -75,7 +83,10 @@ export default function App(): JSX.Element {
             initialTask={activeTask}
             onSessionUsage={setSessionUsage}
             onTotalsRefresh={() => void refresh()}
+            onConfigRefresh={() => void refresh()}
             onTaskSaved={(task) => setActiveTask(task)}
+            onDirtyChange={setWorkbenchDirty}
+            onOpenRules={() => setPage('rules')}
           />
         </div>
         {page === 'history' ? (
@@ -88,6 +99,15 @@ export default function App(): JSX.Element {
           />
         ) : null}
         {page === 'login' ? <LoginPage /> : null}
+        {page === 'rules' ? (
+          <RulesPage
+            config={config}
+            onSave={async (promptPack) => {
+              const cfg = await window.api.setConfig({ promptPack })
+              setConfig(cfg)
+            }}
+          />
+        ) : null}
         {page === 'settings' ? (
           <SettingsPage
             config={config}
@@ -104,6 +124,7 @@ export default function App(): JSX.Element {
               const cfg = await window.api.setConfig(partial)
               setConfig(cfg)
             }}
+            onConfigRefresh={() => void refresh()}
             onThemeChange={onThemeChange}
           />
         ) : null}
@@ -113,14 +134,6 @@ export default function App(): JSX.Element {
         totals={config.usageTotals}
         theme={config.theme}
         onThemeChange={onThemeChange}
-        balanceMessage={balanceMessage}
-        onRefreshBalance={async () => {
-          const res = await window.api.refreshBalance()
-          setBalanceMessage(res.message)
-        }}
-        onOpenConsole={() => {
-          window.open('https://bailian.console.aliyun.com/', '_blank')
-        }}
       />
     </div>
   )

@@ -2,6 +2,7 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 import { registerIpc } from './ipc'
 import { registerGlobalProtocolGuard } from './blockExternalProtocols'
+import { startBackupScheduler } from './backupService'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -42,6 +43,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   registerIpc(() => mainWindow)
+  startBackupScheduler()
   createWindow()
 
   app.on('activate', () => {

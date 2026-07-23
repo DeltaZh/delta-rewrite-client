@@ -2,12 +2,23 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { getApiKey } from '../keyStore'
-import { ImageMode, ParsedImage } from '../../shared/types'
+import { ImageMode, ParsedImage, PromptPack, TempPromptRules } from '../../shared/types'
 import { withDataUrl } from '../parse/toDataUrl'
+import { assembleImagePrompts } from '../../shared/promptAssemble'
 import { mapBailianError } from './errors'
 
 const ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
+
+/** 每张图换一种「明显不同但仍写实」的拍摄变化，避免只改曝光 */
+const VARIATIONS = [
+  '换成略俯视的新机位，主体姿态与原图明显不同，背景换成简洁生活场景',
+  '换成平视特写，突出面部与毛发质感，景深更浅，背景虚化',
+  '换成侧面三分法构图，主体在画面一侧，环境光为自然窗光',
+  '换成稍远的中景，完整看到主体站姿/坐姿，地面与家具交代空间',
+  '换成逆光轮廓光效果，但仍保持真实照片质感，脸部需有补光细节',
+  '换成低角度仰拍，主体更有存在感，背景干净无杂乱物体'
+]
 
 function fileToDataUrl(filePath: string): string {
   const buf = fs.readFileSync(filePath)
@@ -33,12 +44,32 @@ async function saveImageFromResponse(dataUrlOrUrl: string, dir: string): Promise
   return withDataUrl({ id, localPath: file })
 }
 
+function extractThemeHint(copy: string): string {
+  const compact = copy.replace(/\s+/g, ' ').trim()
+  if (!compact) return '适合社交媒体的生活写真'
+  return compact.slice(0, 80)
+}
+
+function pickReference(
+  mode: ImageMode,
+  refs: ParsedImage[],
+  index: number
+): ParsedImage | undefined {
+  if (refs.length === 0) return undefined
+  if (mode === 'i2i' || mode === 'mixed') {
+    return refs[index % refs.length]
+  }
+  return undefined
+}
+
 export async function generateImages(options: {
   model: string
   mode: ImageMode
   count: number
   prompt: string
   referenceImages: ParsedImage[]
+  promptPack: PromptPack
+  tempRules?: TempPromptRules
   outputDir: string
   onProgress?: (info: {
     done: number
@@ -53,14 +84,7 @@ export async function generateImages(options: {
   const results: ParsedImage[] = []
 
   for (let i = 0; i < total; i++) {
-    const useRef =
-      options.mode === 'i2i'
-        ? refs[i % Math.max(refs.length, 1)]
-        : options.mode === 'mixed'
-          ? i < refs.length
-            ? refs[i]
-            : undefined
-          : undefined
+    const useRef = pickReference(options.mode, refs, i)
 
     options.onProgress?.({
       done: i,
@@ -71,8 +95,12 @@ export async function generateImages(options: {
 
     const image = await generateOne({
       model: options.model,
-      prompt: options.prompt,
+      mode: options.mode,
+      copyPrompt: options.prompt,
+      variationIndex: i,
       reference: useRef,
+      promptPack: options.promptPack,
+      tempRules: options.tempRules,
       outputDir: options.outputDir
     })
     results.push(image)
@@ -90,28 +118,36 @@ export async function generateImages(options: {
 
 async function generateOne(options: {
   model: string
-  prompt: string
+  mode: ImageMode
+  copyPrompt: string
+  variationIndex: number
   reference?: ParsedImage
+  promptPack: PromptPack
+  tempRules?: TempPromptRules
   outputDir: string
 }): Promise<ParsedImage> {
   const apiKey = await getApiKey()
   if (!apiKey) throw new Error('请先在设置中填写百炼 API Key')
 
+  const hasRef = Boolean(options.reference?.localPath || options.reference?.url)
+  const { positive, negative } = assembleImagePrompts({
+    pack: options.promptPack,
+    mode: options.mode,
+    hasReference: hasRef,
+    copyHint: extractThemeHint(options.copyPrompt),
+    variation: VARIATIONS[options.variationIndex % VARIATIONS.length],
+    temp: options.tempRules
+  })
+
   const content: Array<Record<string, string>> = []
   if (options.reference?.localPath) {
     content.push({ image: fileToDataUrl(options.reference.localPath) })
-    content.push({
-      text: `${options.prompt}\n\n请基于参考图进行图生图改写，保持主体可读，风格适合社媒发布。`
-    })
+    content.push({ text: positive })
   } else if (options.reference?.url) {
     content.push({ image: options.reference.url })
-    content.push({
-      text: `${options.prompt}\n\n请基于参考图进行图生图改写，保持主体可读，风格适合社媒发布。`
-    })
+    content.push({ text: positive })
   } else {
-    content.push({
-      text: `${options.prompt}\n\n请生成一张适合小红书/抖音图文的配图，构图清晰，不要多余水印文字。`
-    })
+    content.push({ text: positive })
   }
 
   const res = await fetch(ENDPOINT, {
@@ -126,8 +162,10 @@ async function generateOne(options: {
         messages: [{ role: 'user', content }]
       },
       parameters: {
+        n: 1,
         watermark: false,
-        prompt_extend: true,
+        prompt_extend: !hasRef,
+        negative_prompt: negative,
         size: '1328*1328'
       }
     })

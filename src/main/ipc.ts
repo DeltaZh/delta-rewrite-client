@@ -9,6 +9,7 @@ import {
   ParsedImage,
   Platform,
   TaskRecord,
+  TempPromptRules,
   TextMode,
   ThemeId
 } from '../shared/types'
@@ -25,6 +26,16 @@ import { generateImages } from './bailian/imageClient'
 import { deleteTask, getTask, listTasks, saveTask, taskAssetsDir } from './taskStore'
 import { exportTask } from './exportTask'
 import { getPartition } from './loginWindow'
+import {
+  exportBackupDialog,
+  importBackupDialog,
+  listAutoBackups,
+  openBackupsFolder,
+  restoreBackup,
+  runAutoBackupIfNeeded,
+  saveImageAs
+} from './backupService'
+import type { BackupSectionId, BackupSectionsPayload, RestoreMode } from '../shared/backup'
 
 function estimateTextCost(prompt: number, completion: number): number {
   // rough placeholder: ~¥0.004 / 1k tokens blended
@@ -139,6 +150,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         textMode: TextMode
         imageMode: ImageMode
         imageCount: number
+        tempRules?: TempPromptRules
       }
     ) => {
       const config = readConfig()
@@ -147,6 +159,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
       const outDir = path.join(taskAssetsDir(taskId), 'generated')
       fs.mkdirSync(outDir, { recursive: true })
       const createdAt = new Date().toISOString()
+      const tempRules = payload.tempRules
 
       const sendPhase = (
         phase: 'text' | 'images' | 'done',
@@ -168,6 +181,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         platform: payload.platform,
         mode: payload.textMode,
         sourceContent: payload.sourceContent,
+        promptPack: config.promptPack,
+        tempRules,
         onChunk: (chunk) => {
           win?.webContents.send(IpcChannels.rewriteStreamChunk, { taskId, chunk })
         }
@@ -224,6 +239,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
           count: payload.imageCount,
           prompt: textResult.text || payload.sourceContent,
           referenceImages: payload.referenceImages,
+          promptPack: config.promptPack,
+          tempRules,
           outputDir: outDir,
           onProgress: (info) => {
             const base = 15
@@ -386,6 +403,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         count: 1,
         prompt: task.resultText || task.sourceContent,
         referenceImages: task.referenceImages,
+        promptPack: config.promptPack,
         outputDir: outDir
       })
       const next = [...task.resultImages]
@@ -414,15 +432,39 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle(IpcChannels.usageGet, () => readConfig().usageTotals)
 
-  ipcMain.handle(IpcChannels.balanceRefresh, async () => {
-    // 百炼未对普通 API Key 开放稳定的余额查询接口，客户端只能提示并提供控制台入口（不自动跳转）
-    return {
-      available: false,
-      message:
-        '暂无法在客户端直接读取账户余额（接口未对 API Key 开放）。本次/累计消耗见左侧；完整账单请到控制台查看。',
-      consoleUrl: 'https://bailian.console.aliyun.com/'
-    }
-  })
-
   ipcMain.handle('usage:clear', () => clearUsageTotals())
+
+  ipcMain.handle(
+    IpcChannels.backupExport,
+    (_e, selected: Partial<Record<BackupSectionId, boolean>>) => exportBackupDialog(selected)
+  )
+
+  ipcMain.handle(IpcChannels.backupImportPick, () => importBackupDialog())
+
+  ipcMain.handle(
+    IpcChannels.backupRestore,
+    (
+      _e,
+      options: {
+        sections: BackupSectionsPayload
+        selected: Partial<Record<BackupSectionId, boolean>>
+        mode: RestoreMode
+      }
+    ) => restoreBackup(options)
+  )
+
+  ipcMain.handle(IpcChannels.backupOpenFolder, () => openBackupsFolder())
+
+  ipcMain.handle(IpcChannels.backupRunAuto, () => runAutoBackupIfNeeded())
+
+  ipcMain.handle(IpcChannels.backupListAuto, () => listAutoBackups())
+
+  ipcMain.handle(
+    IpcChannels.saveImageAs,
+    (
+      _e,
+      payload: { localPath?: string; dataUrl?: string; defaultName?: string }
+    ) => saveImageAs(payload)
+  )
+
 }

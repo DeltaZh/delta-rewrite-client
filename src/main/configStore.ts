@@ -2,6 +2,26 @@ import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { AppConfig, DEFAULT_CONFIG, ThemeId, UsageDelta } from '../shared/types'
+import { mergePromptPack } from '../shared/promptDefaults'
+import { mergeBackupSettings } from '../shared/backup'
+
+type ConfigListener = (config: AppConfig) => void
+const listeners = new Set<ConfigListener>()
+
+export function onConfigChanged(listener: ConfigListener): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function notify(config: AppConfig): void {
+  listeners.forEach((listener) => {
+    try {
+      listener(config)
+    } catch {
+      // ignore listener errors
+    }
+  })
+}
 
 function configPath(): string {
   return path.join(app.getPath('userData'), 'config.json')
@@ -17,22 +37,46 @@ export function readConfig(): AppConfig {
       usageTotals: {
         ...DEFAULT_CONFIG.usageTotals,
         ...(parsed.usageTotals ?? {})
-      }
+      },
+      promptPack: mergePromptPack(parsed.promptPack),
+      backupSettings: mergeBackupSettings(parsed.backupSettings)
     }
   } catch {
-    return { ...DEFAULT_CONFIG, usageTotals: { ...DEFAULT_CONFIG.usageTotals } }
+    return {
+      ...DEFAULT_CONFIG,
+      usageTotals: { ...DEFAULT_CONFIG.usageTotals },
+      promptPack: mergePromptPack(),
+      backupSettings: mergeBackupSettings()
+    }
   }
 }
 
-export function writeConfig(config: AppConfig): void {
+export function writeConfig(config: AppConfig, options?: { silent?: boolean }): void {
   const dir = path.dirname(configPath())
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8')
+  if (!options?.silent) notify(config)
 }
 
-export function updateConfig(partial: Partial<AppConfig>): AppConfig {
-  const next = { ...readConfig(), ...partial }
-  writeConfig(next)
+export function updateConfig(
+  partial: Partial<AppConfig>,
+  options?: { silent?: boolean }
+): AppConfig {
+  const current = readConfig()
+  const next: AppConfig = {
+    ...current,
+    ...partial,
+    usageTotals: partial.usageTotals
+      ? { ...current.usageTotals, ...partial.usageTotals }
+      : current.usageTotals,
+    promptPack: partial.promptPack
+      ? mergePromptPack(partial.promptPack)
+      : current.promptPack,
+    backupSettings: partial.backupSettings
+      ? mergeBackupSettings(partial.backupSettings)
+      : current.backupSettings
+  }
+  writeConfig(next, options)
   return next
 }
 

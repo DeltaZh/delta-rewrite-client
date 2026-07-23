@@ -6,6 +6,30 @@ export type TextMode = 'polish' | 'rewrite'
 
 export type ImageMode = 'i2i' | 't2i' | 'mixed'
 
+export type {
+  RuleScope,
+  PromptKey,
+  PromptItem,
+  PromptRule,
+  PromptBase,
+  PromptPack,
+  TempPromptRules
+} from './promptDefaults'
+
+import type { PromptPack } from './promptDefaults'
+import { createDefaultPromptPack } from './promptDefaults'
+import type { BackupSettings } from './backup'
+import { DEFAULT_BACKUP_SETTINGS } from './backup'
+
+export type {
+  BackupSectionId,
+  BackupSettings,
+  BackupFile,
+  RestoreMode
+} from './backup'
+
+export { BACKUP_SECTION_METAS, DEFAULT_BACKUP_SETTINGS } from './backup'
+
 export interface AppConfig {
   theme: ThemeId
   textModel: string
@@ -14,6 +38,8 @@ export interface AppConfig {
   imageModeDefault: ImageMode
   textModeDefault: TextMode
   usageTotals: UsageTotals
+  promptPack: PromptPack
+  backupSettings: BackupSettings
 }
 
 export interface UsageTotals {
@@ -86,6 +112,11 @@ export const DEFAULT_CONFIG: AppConfig = {
     completionTokens: 0,
     imageCalls: 0,
     estimatedCostYuan: 0
+  },
+  promptPack: createDefaultPromptPack(),
+  backupSettings: {
+    ...DEFAULT_BACKUP_SETTINGS,
+    sections: { ...DEFAULT_BACKUP_SETTINGS.sections }
   }
 }
 
