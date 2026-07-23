@@ -53,18 +53,22 @@ export function attachProtocolGuard(contents: WebContents): void {
   })
 }
 
-export function registerGlobalProtocolGuard(): void {
-  // 默认会话 + 平台登录/解析用的持久化分区
-  attachSessionGuards(session.defaultSession)
-  attachSessionGuards(session.fromPartition('persist:douyin'))
-  attachSessionGuards(session.fromPartition('persist:xiaohongshu'))
-
+/** 可在 app ready 前调用：只挂 webContents 拦截，不碰 session */
+export function registerWebContentsProtocolGuard(): void {
   app.on('web-contents-created', (_event, contents) => {
     attachProtocolGuard(contents)
     try {
+      // contents.session 在 contents 创建后可用
       attachSessionGuards(contents.session)
     } catch {
       // ignore
     }
   })
+}
+
+/** 必须在 app.whenReady() 之后调用 */
+export function registerSessionProtocolGuards(): void {
+  attachSessionGuards(session.defaultSession)
+  attachSessionGuards(session.fromPartition('persist:douyin'))
+  attachSessionGuards(session.fromPartition('persist:xiaohongshu'))
 }

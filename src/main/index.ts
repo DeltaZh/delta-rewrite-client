@@ -1,13 +1,16 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 import { registerIpc } from './ipc'
-import { registerGlobalProtocolGuard } from './blockExternalProtocols'
+import {
+  registerSessionProtocolGuards,
+  registerWebContentsProtocolGuard
+} from './blockExternalProtocols'
 import { startBackupScheduler } from './backupService'
 
 let mainWindow: BrowserWindow | null = null
 
-// 必须在创建任何 BrowserWindow 之前注册，才能拦住登录窗里的 bytedance:// 等协议
-registerGlobalProtocolGuard()
+// ready 前只挂 webContents 拦截；session 相关必须等 app ready
+registerWebContentsProtocolGuard()
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -42,6 +45,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  registerSessionProtocolGuards()
   registerIpc(() => mainWindow)
   startBackupScheduler()
   createWindow()
