@@ -1,0 +1,63 @@
+{
+  "name": "bailian-rewrite-client",
+  "version": "0.1.0",
+  "description": "阿里云百炼图文仿写客户端",
+  "main": "./out/main/index.js",
+  "author": "local",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "dist": "npm run build && electron-builder --win --x64",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "clean:release": "rm -rf release/win-unpacked release/win-arm64-unpacked release/*.blockmap release/builder-debug.yml release/__uninstaller-nsis-*",
+    "dist:clean": "npm run dist && npm run clean:release"
+  },
+  "dependencies": {
+    "keytar": "^7.9.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@types/uuid": "^10.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^3.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7"
+  },
+  "build": {
+    "appId": "com.local.bailian-rewrite-client",
+    "productName": "百炼图文仿写",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "compression": "maximum",
+    "removePackageScripts": true,
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    }
+  }
+}

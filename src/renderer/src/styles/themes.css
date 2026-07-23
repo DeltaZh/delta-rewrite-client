@@ -1,0 +1,77 @@
+:root,
+[data-theme='ink-teal'] {
+  --bg: #121821;
+  --bg-elevated: #0b1016;
+  --bg-sidebar: #0b1016;
+  --border: #243041;
+  --text: #e8eef4;
+  --text-muted: #8fa3b8;
+  --accent: #1ee0a0;
+  --accent-contrast: #062018;
+  --danger: #ff6b6b;
+  --radius: 8px;
+  --shadow: none;
+  --font: 'Avenir Next', 'PingFang SC', 'Segoe UI', sans-serif;
+}
+
+[data-theme='paper-edit'] {
+  --bg: #f7f6f2;
+  --bg-elevated: #ffffff;
+  --bg-sidebar: #f0efe8;
+  --border: #ddd8ce;
+  --text: #2a2e28;
+  --text-muted: #6b7268;
+  --accent: #1f6b4a;
+  --accent-contrast: #ffffff;
+  --danger: #c0392b;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --font: 'Iowan Old Style', 'Songti SC', Georgia, serif;
+}
+
+[data-theme='midnight-amber'] {
+  --bg: #12110f;
+  --bg-elevated: #0e0d0b;
+  --bg-sidebar: #0e0d0b;
+  --border: #2a261c;
+  --text: #f2ebe0;
+  --text-muted: #8a8478;
+  --accent: #e6a23c;
+  --accent-contrast: #1a1205;
+  --danger: #e85d5d;
+  --radius: 2px;
+  --shadow: none;
+  --font: 'IBM Plex Sans', 'PingFang SC', sans-serif;
+}
+
+[data-theme='lime-minimal'] {
+  --bg: #f4f6f8;
+  --bg-elevated: #ffffff;
+  --bg-sidebar: #eef1f5;
+  --border: #d5dbe6;
+  --text: #0b1220;
+  --text-muted: #5a6575;
+  --accent: #0b1220;
+  --accent-contrast: #ffffff;
+  --danger: #d64545;
+  --radius: 12px;
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --font: 'Avenir Next', 'PingFang SC', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+}

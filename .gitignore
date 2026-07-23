@@ -1,0 +1,15 @@
+node_modules/
+dist/
+out/
+release/
+.DS_Store
+*.log
+.env
+.env.*
+.superpowers/
+*.local
+.vscode/
+.idea/
+**/.idea/
+*.tsbuildinfo
+*.iml
