@@ -13,3 +13,11 @@ release/
 **/.idea/
 *.tsbuildinfo
 *.iml
+
+# Agent 交互、安全方案、本地草案 — 永不提交
+_private/
+.agent/
+.cursor/
+docs/superpowers/
+docs/security/
+cloud/
