@@ -3,8 +3,8 @@
   "version": "0.2.0",
   "description": "阿里云百炼图文仿写客户端",
   "main": "./out/main/index.js",
-  "author": "local",
-  "license": "UNLICENSED",
+  "author": "Delta",
+  "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
