@@ -8,6 +8,8 @@ import { LoginPage } from './components/LoginPage'
 import { Workbench } from './components/Workbench'
 import { HistoryPage } from './components/HistoryPage'
 import { RulesPage } from './components/RulesPage'
+import { CrawlTasksPage } from './components/leads/CrawlTasksPage'
+import { LeadCenterPage } from './components/leads/LeadCenterPage'
 import './styles/themes.css'
 import './styles/layout.css'
 
@@ -98,6 +100,8 @@ export default function App(): JSX.Element {
             }}
           />
         ) : null}
+        {page === 'crawlTasks' ? <CrawlTasksPage /> : null}
+        {page === 'leadCenter' ? <LeadCenterPage /> : null}
         {page === 'login' ? <LoginPage /> : null}
         {page === 'rules' ? (
           <RulesPage

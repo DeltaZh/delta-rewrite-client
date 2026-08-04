@@ -44,6 +44,37 @@
   color: var(--accent);
 }
 
+.nav-section {
+  margin-top: 10px;
+  padding: 4px 12px 2px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  text-transform: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.nav-section:first-of-type {
+  margin-top: 4px;
+}
+
+.sidebar-collapsed .nav-section,
+.app-shell.sidebar-collapsed .nav-section {
+  padding: 4px 0 2px;
+  text-align: center;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+
+.narrow .nav-section {
+  margin-top: 0;
+  padding: 4px 8px;
+  width: 100%;
+  flex-basis: 100%;
+}
+
 .nav-btn {
   appearance: none;
   border: 1px solid transparent;
