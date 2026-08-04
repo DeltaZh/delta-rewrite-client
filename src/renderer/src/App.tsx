@@ -101,7 +101,9 @@ export default function App(): JSX.Element {
           />
         ) : null}
         {page === 'crawlTasks' ? <CrawlTasksPage onOpenLogin={() => setPage('login')} /> : null}
-        {page === 'leadCenter' ? <LeadCenterPage /> : null}
+        {page === 'leadCenter' ? (
+          <LeadCenterPage onOpenCrawlTasks={() => setPage('crawlTasks')} />
+        ) : null}
         {page === 'login' ? <LoginPage /> : null}
         {page === 'rules' ? (
           <RulesPage

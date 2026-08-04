@@ -12,7 +12,11 @@ import {
 type PlatformFilter = Platform | ''
 type StatusFilter = LeadStatus | ''
 
-export function LeadCenterPage(): JSX.Element {
+type LeadCenterPageProps = {
+  onOpenCrawlTasks?: () => void
+}
+
+export function LeadCenterPage({ onOpenCrawlTasks }: LeadCenterPageProps): JSX.Element {
   const [leads, setLeads] = useState<Lead[]>([])
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [platform, setPlatform] = useState<PlatformFilter>('')
@@ -46,6 +50,9 @@ export function LeadCenterPage(): JSX.Element {
     }, 180)
     return () => clearTimeout(timer)
   }, [refresh])
+
+  const hasActiveFilters =
+    platform !== '' || status !== '' || minScore !== '' || keyword.trim() !== ''
 
   async function updateSelectedStatus(nextStatus: LeadStatus): Promise<void> {
     if (!selectedLead) return
@@ -130,7 +137,18 @@ export function LeadCenterPage(): JSX.Element {
       <section className="settings-card lead-list" aria-busy={loading}>
         {loading ? <p className="muted lead-empty">正在读取线索…</p> : null}
         {!loading && leads.length === 0 ? (
-          <p className="muted lead-empty">还没有线索，去采集任务里开始一次采集</p>
+          <div className="lead-empty">
+            <p className="muted">
+              {hasActiveFilters
+                ? '没有符合条件的线索，试试放宽筛选条件'
+                : '还没有线索，去采集任务里开始一次采集'}
+            </p>
+            {!hasActiveFilters && onOpenCrawlTasks ? (
+              <button className="ghost" type="button" onClick={onOpenCrawlTasks}>
+                去采集任务
+              </button>
+            ) : null}
+          </div>
         ) : null}
         {!loading
           ? leads.map((lead) => {

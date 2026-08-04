@@ -1361,6 +1361,10 @@ button:disabled {
 }
 
 .lead-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   margin: 20px 0;
   text-align: center;
 }
