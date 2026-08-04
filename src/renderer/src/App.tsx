@@ -100,7 +100,7 @@ export default function App(): JSX.Element {
             }}
           />
         ) : null}
-        {page === 'crawlTasks' ? <CrawlTasksPage /> : null}
+        {page === 'crawlTasks' ? <CrawlTasksPage onOpenLogin={() => setPage('login')} /> : null}
         {page === 'leadCenter' ? <LeadCenterPage /> : null}
         {page === 'login' ? <LoginPage /> : null}
         {page === 'rules' ? (
