@@ -4,11 +4,24 @@ import {
   BACKUP_SECTION_METAS,
   BackupFile,
   BackupSectionId,
+  DEFAULT_LEAD_BUSINESS_RULES,
   RestoreMode
 } from '@shared/types'
+import { LEAD_LIMITS } from '@shared/leads'
 import { ThemeSwitcher } from './ThemeSwitcher'
 
 const BAILIAN_CONSOLE = 'https://bailian.console.aliyun.com/'
+
+const MIN_REQUEST_INTERVAL_SEC = LEAD_LIMITS.minRequestIntervalMs / 1000
+const MAX_REQUEST_INTERVAL_SEC = LEAD_LIMITS.maxRequestIntervalMs / 1000
+const DEFAULT_REQUEST_INTERVAL_SEC = 10
+
+function clampRequestIntervalSeconds(seconds: number): number {
+  return Math.min(
+    MAX_REQUEST_INTERVAL_SEC,
+    Math.max(MIN_REQUEST_INTERVAL_SEC, seconds || DEFAULT_REQUEST_INTERVAL_SEC)
+  )
+}
 
 function emptySectionMap(value = false): Record<BackupSectionId, boolean> {
   return {
@@ -33,6 +46,12 @@ export function SettingsPage(props: {
   const [message, setMessage] = useState('')
   const [textModel, setTextModel] = useState(props.config.textModel)
   const [imageModel, setImageModel] = useState(props.config.imageModel)
+
+  const leadSettings = props.config.leadSettings
+  const [businessRules, setBusinessRules] = useState(leadSettings.businessRules)
+  const [requestIntervalSec, setRequestIntervalSec] = useState(
+    String(leadSettings.requestIntervalMs / 1000)
+  )
 
   const backup = props.config.backupSettings
   const [autoEnabled, setAutoEnabled] = useState(backup.autoBackupEnabled)
@@ -65,6 +84,11 @@ export function SettingsPage(props: {
     setImageModel(props.config.imageModel)
   }, [props.config.textModel, props.config.imageModel])
 
+  useEffect(() => {
+    setBusinessRules(leadSettings.businessRules)
+    setRequestIntervalSec(String(leadSettings.requestIntervalMs / 1000))
+  }, [leadSettings.businessRules, leadSettings.requestIntervalMs])
+
   const lastBackupLabel = useMemo(() => {
     if (!backup.lastBackupAt) return '尚未自动备份'
     try {
@@ -80,6 +104,24 @@ export function SettingsPage(props: {
     setter: (next: Record<BackupSectionId, boolean>) => void
   ): void {
     setter({ ...map, [id]: !map[id] })
+  }
+
+  async function saveLeadSettings(): Promise<void> {
+    const intervalSec = clampRequestIntervalSeconds(Number(requestIntervalSec))
+    await props.onSaveConfig({
+      leadSettings: {
+        ...leadSettings,
+        businessRules: businessRules.trim() || DEFAULT_LEAD_BUSINESS_RULES,
+        requestIntervalMs: intervalSec * 1000
+      }
+    })
+    setRequestIntervalSec(String(intervalSec))
+    setMessage('线索判断规则已保存')
+  }
+
+  function restoreDefaultLeadRules(): void {
+    setBusinessRules(DEFAULT_LEAD_BUSINESS_RULES)
+    setMessage('已恢复默认规则，记得点保存')
   }
 
   async function saveBackupSettings(): Promise<void> {
@@ -176,6 +218,45 @@ export function SettingsPage(props: {
         >
           保存模型设置
         </button>
+      </section>
+
+      <section className="settings-card">
+        <h3 className="settings-card__title">获客 · 线索判断总规则</h3>
+        <p className="muted settings-card__desc">
+          采集评论后，会按这里的说明让 AI 判断是否为潜在线索。可按你的行业改写评分口径与排除项。
+        </p>
+        <label className="field">
+          <span>判断规则</span>
+          <textarea
+            value={businessRules}
+            onChange={(e) => setBusinessRules(e.target.value)}
+            rows={14}
+            placeholder="描述如何识别潜在线索、如何打分、哪些评论应排除"
+          />
+        </label>
+        <div className="field" style={{ marginTop: 12, maxWidth: 280 }}>
+          <span>采集请求间隔（秒）</span>
+          <input
+            type="number"
+            min={MIN_REQUEST_INTERVAL_SEC}
+            max={MAX_REQUEST_INTERVAL_SEC}
+            step={1}
+            value={requestIntervalSec}
+            onChange={(e) => setRequestIntervalSec(e.target.value)}
+          />
+          <span className="field-hint">
+            两次平台请求之间至少等待 {MIN_REQUEST_INTERVAL_SEC} 秒，最多 {MAX_REQUEST_INTERVAL_SEC}{' '}
+            秒，默认 {DEFAULT_REQUEST_INTERVAL_SEC} 秒。
+          </span>
+        </div>
+        <div className="settings-actions">
+          <button className="primary" onClick={() => void saveLeadSettings()}>
+            保存
+          </button>
+          <button className="ghost" type="button" onClick={restoreDefaultLeadRules}>
+            恢复默认
+          </button>
+        </div>
       </section>
 
       <section className="settings-card settings-card--backup">
