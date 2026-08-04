@@ -6,6 +6,7 @@ import {
   registerWebContentsProtocolGuard
 } from './blockExternalProtocols'
 import { startBackupScheduler } from './backupService'
+import { startLeadScheduler } from './leads/scheduler'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -48,6 +49,7 @@ app.whenReady().then(() => {
   registerSessionProtocolGuards()
   registerIpc(() => mainWindow)
   startBackupScheduler()
+  startLeadScheduler(() => mainWindow)
   createWindow()
 
   app.on('activate', () => {

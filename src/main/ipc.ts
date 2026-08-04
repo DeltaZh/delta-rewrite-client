@@ -36,6 +36,7 @@ import {
   saveImageAs
 } from './backupService'
 import type { BackupSectionId, BackupSectionsPayload, RestoreMode } from '../shared/backup'
+import { registerLeadIpc } from './leads/ipcLeads'
 
 function estimateTextCost(prompt: number, completion: number): number {
   // rough placeholder: ~¥0.004 / 1k tokens blended
@@ -467,4 +468,5 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     ) => saveImageAs(payload)
   )
 
+  registerLeadIpc(getMainWindow)
 }

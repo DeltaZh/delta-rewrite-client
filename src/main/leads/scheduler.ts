@@ -1,11 +1,11 @@
 import { app, type BrowserWindow } from 'electron'
+import { IpcChannels } from '../../shared/ipcChannels'
 import type { CrawlRunLogLine } from '../../shared/leads'
 import { listCrawlTasks } from './crawlTaskStore'
 import { getPipelineState, startCrawlTask } from './pipeline'
 import { isCrawlTaskDue } from './schedulerLogic'
 
 const SCHEDULER_SCAN_INTERVAL_MS = 60_000
-const LEAD_LOG_CHANNEL = 'lead:log'
 
 let schedulerTimer: ReturnType<typeof setInterval> | null = null
 let scanRunning = false
@@ -18,7 +18,7 @@ function sendLog(
 ): void {
   const window = getMainWindow()
   if (!window || window.isDestroyed()) return
-  window.webContents.send(LEAD_LOG_CHANNEL, { ...line, taskId })
+  window.webContents.send(IpcChannels.leadLog, { ...line, taskId })
 }
 
 async function scanDueTasks(

@@ -29,5 +29,17 @@ export const IpcChannels = {
   backupOpenFolder: 'backup:openFolder',
   backupRunAuto: 'backup:runAuto',
   backupListAuto: 'backup:listAuto',
-  saveImageAs: 'dialog:saveImageAs'
+  saveImageAs: 'dialog:saveImageAs',
+  leadTaskList: 'lead:task:list',
+  leadTaskSave: 'lead:task:save',
+  leadTaskDelete: 'lead:task:delete',
+  leadCrawlStart: 'lead:crawl:start',
+  leadCrawlPause: 'lead:crawl:pause',
+  leadCrawlStop: 'lead:crawl:stop',
+  leadCrawlState: 'lead:crawl:state',
+  leadList: 'lead:list',
+  leadStatus: 'lead:status',
+  leadLog: 'lead:log',
+  leadPendingRetry: 'lead:pendingRetry',
+  leadOpenExternal: 'lead:openExternal'
 } as const

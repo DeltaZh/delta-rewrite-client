@@ -4,7 +4,11 @@ import type {
   AppConfig,
   BackupFile,
   BackupSectionId,
+  CrawlRunLogLine,
+  CrawlTask,
   ImageMode,
+  Lead,
+  LeadStatus,
   ParsedImage,
   Platform,
   RestoreMode,
@@ -142,6 +146,42 @@ const api = {
     ) => cb(payload)
     ipcRenderer.on(IpcChannels.rewritePhase, listener)
     return () => ipcRenderer.removeListener(IpcChannels.rewritePhase, listener)
+  },
+  listCrawlTasks: (): Promise<CrawlTask[]> => ipcRenderer.invoke(IpcChannels.leadTaskList),
+  saveCrawlTask: (task: CrawlTask): Promise<CrawlTask> =>
+    ipcRenderer.invoke(IpcChannels.leadTaskSave, task),
+  deleteCrawlTask: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke(IpcChannels.leadTaskDelete, id),
+  startCrawlTask: (id: string): Promise<void> =>
+    ipcRenderer.invoke(IpcChannels.leadCrawlStart, id),
+  pauseCrawlTask: (): Promise<void> => ipcRenderer.invoke(IpcChannels.leadCrawlPause),
+  stopCrawlTask: (): Promise<void> => ipcRenderer.invoke(IpcChannels.leadCrawlStop),
+  getPipelineState: (): Promise<{
+    runningTaskId: string | null
+    status: string
+    busy: boolean
+  }> => ipcRenderer.invoke(IpcChannels.leadCrawlState),
+  listLeads: (filter?: {
+    platform?: Platform
+    minScore?: number
+    status?: LeadStatus
+    q?: string
+  }): Promise<Lead[]> => ipcRenderer.invoke(IpcChannels.leadList, filter),
+  updateLeadStatus: (id: string, status: LeadStatus): Promise<Lead> =>
+    ipcRenderer.invoke(IpcChannels.leadStatus, id, status),
+  openExternal: (url: string): Promise<void> =>
+    ipcRenderer.invoke(IpcChannels.leadOpenExternal, url),
+  retryPendingAnalysis: (): Promise<void> =>
+    ipcRenderer.invoke(IpcChannels.leadPendingRetry),
+  onCrawlLog: (
+    cb: (line: CrawlRunLogLine & { taskId: string }) => void
+  ): (() => void) => {
+    const listener = (
+      _: IpcRendererEvent,
+      line: CrawlRunLogLine & { taskId: string }
+    ) => cb(line)
+    ipcRenderer.on(IpcChannels.leadLog, listener)
+    return () => ipcRenderer.removeListener(IpcChannels.leadLog, listener)
   }
 }
 
