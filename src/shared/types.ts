@@ -20,6 +20,8 @@ import type { PromptPack } from './promptDefaults'
 import { createDefaultPromptPack } from './promptDefaults'
 import type { BackupSettings } from './backup'
 import { DEFAULT_BACKUP_SETTINGS } from './backup'
+import type { LeadSettings } from './leads'
+import { DEFAULT_LEAD_SETTINGS } from './leadRulesDefaults'
 
 export type {
   BackupSectionId,
@@ -29,6 +31,25 @@ export type {
 } from './backup'
 
 export { BACKUP_SECTION_METAS, DEFAULT_BACKUP_SETTINGS } from './backup'
+
+export type {
+  CrawlPlatform,
+  CrawlTask,
+  CrawlTaskStatus,
+  CrawlRunLogLine,
+  ContentCandidate,
+  ContentSource,
+  Lead,
+  LeadJudgeResult,
+  LeadSettings,
+  LeadSourceType,
+  LeadStatus,
+  PendingAnalysisItem,
+  RawComment
+} from './leads'
+
+export { LEAD_LIMITS } from './leads'
+export { DEFAULT_LEAD_BUSINESS_RULES, DEFAULT_LEAD_SETTINGS, mergeLeadSettings } from './leadRulesDefaults'
 
 export interface AppConfig {
   theme: ThemeId
@@ -40,6 +61,7 @@ export interface AppConfig {
   usageTotals: UsageTotals
   promptPack: PromptPack
   backupSettings: BackupSettings
+  leadSettings: LeadSettings
 }
 
 export interface UsageTotals {
@@ -117,7 +139,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   backupSettings: {
     ...DEFAULT_BACKUP_SETTINGS,
     sections: { ...DEFAULT_BACKUP_SETTINGS.sections }
-  }
+  },
+  leadSettings: { ...DEFAULT_LEAD_SETTINGS }
 }
 
 export const THEME_OPTIONS: { id: ThemeId; label: string }[] = [

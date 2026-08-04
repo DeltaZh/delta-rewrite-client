@@ -4,6 +4,7 @@ import path from 'path'
 import { AppConfig, DEFAULT_CONFIG, ThemeId, UsageDelta } from '../shared/types'
 import { mergePromptPack } from '../shared/promptDefaults'
 import { mergeBackupSettings } from '../shared/backup'
+import { mergeLeadSettings } from '../shared/leadRulesDefaults'
 
 type ConfigListener = (config: AppConfig) => void
 const listeners = new Set<ConfigListener>()
@@ -39,14 +40,16 @@ export function readConfig(): AppConfig {
         ...(parsed.usageTotals ?? {})
       },
       promptPack: mergePromptPack(parsed.promptPack),
-      backupSettings: mergeBackupSettings(parsed.backupSettings)
+      backupSettings: mergeBackupSettings(parsed.backupSettings),
+      leadSettings: mergeLeadSettings(parsed.leadSettings)
     }
   } catch {
     return {
       ...DEFAULT_CONFIG,
       usageTotals: { ...DEFAULT_CONFIG.usageTotals },
       promptPack: mergePromptPack(),
-      backupSettings: mergeBackupSettings()
+      backupSettings: mergeBackupSettings(),
+      leadSettings: mergeLeadSettings()
     }
   }
 }
@@ -74,7 +77,10 @@ export function updateConfig(
       : current.promptPack,
     backupSettings: partial.backupSettings
       ? mergeBackupSettings(partial.backupSettings)
-      : current.backupSettings
+      : current.backupSettings,
+    leadSettings: partial.leadSettings
+      ? mergeLeadSettings(partial.leadSettings)
+      : current.leadSettings
   }
   writeConfig(next, options)
   return next
