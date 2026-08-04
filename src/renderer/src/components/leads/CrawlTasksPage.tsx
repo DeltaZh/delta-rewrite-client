@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  COMMENT_SORT_LABELS,
+  COMMENT_SORT_OPTIONS,
+  CONTENT_SORT_LABELS,
+  CONTENT_SORT_OPTIONS,
+  type CommentSortMode,
+  type ContentSortMode
+} from '@shared/crawlSort'
+import {
   DEFAULT_LEAD_SETTINGS,
   type CrawlPlatform,
   type CrawlRunLogLine,
@@ -40,7 +48,7 @@ const STATUS_LABELS: Record<CrawlTaskStatus, string> = {
 
 function createForm(settings: LeadSettings, task?: CrawlTask): CrawlTaskFormValues {
   return {
-    platform: task?.platform ?? 'douyin',
+    platform: task?.platform ?? 'xiaohongshu',
     keywordsText: task?.keywords.join('\n') ?? '',
     urlsText: task?.urls.join('\n') ?? '',
     maxNotesPerKeyword: String(
@@ -50,6 +58,8 @@ function createForm(settings: LeadSettings, task?: CrawlTask): CrawlTaskFormValu
       task?.maxCommentsPerNote ?? settings.defaultMaxCommentsPerNote
     ),
     minIntentScore: String(task?.minIntentScore ?? settings.defaultMinIntentScore),
+    contentSort: task?.contentSort ?? 'general',
+    commentSort: task?.commentSort ?? 'default',
     scheduleEnabled: task?.scheduleEnabled ?? false,
     scheduleIntervalMinutes: String(
       task?.scheduleIntervalMinutes ?? settings.defaultScheduleIntervalMinutes
@@ -70,12 +80,22 @@ function formatTime(value?: string): string {
   return new Date(value).toLocaleString()
 }
 
-export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element {
+function formSnapshot(values: CrawlTaskFormValues): string {
+  return JSON.stringify(values)
+}
+
+export function CrawlTasksPage(props: {
+  active?: boolean
+  onOpenLogin?: () => void
+}): JSX.Element {
   const [settings, setSettings] = useState<LeadSettings>(DEFAULT_LEAD_SETTINGS)
   const [tasks, setTasks] = useState<CrawlTask[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [form, setForm] = useState<CrawlTaskFormValues>(() =>
     createForm(DEFAULT_LEAD_SETTINGS)
+  )
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    formSnapshot(createForm(DEFAULT_LEAD_SETTINGS))
   )
   const [pipeline, setPipeline] = useState<PipelineState>({
     runningTaskId: null,
@@ -92,40 +112,63 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [initialized, setInitialized] = useState(false)
+
+  const refreshLogins = useCallback(async (): Promise<LoginStates> => {
+    const [douyin, xiaohongshu] = await Promise.all([
+      window.api.loginStatus('douyin'),
+      window.api.loginStatus('xiaohongshu')
+    ])
+    const next = {
+      douyin: douyin.loggedIn,
+      xiaohongshu: xiaohongshu.loggedIn
+    }
+    setLogins(next)
+    return next
+  }, [])
 
   const refresh = useCallback(async () => {
-    const [nextTasks, nextPipeline, config, douyin, xiaohongshu, pendingCount] = await Promise.all([
+    const [nextTasks, nextPipeline, config, nextLogins, pendingCount] = await Promise.all([
       window.api.listCrawlTasks(),
       window.api.getPipelineState(),
       window.api.getConfig(),
-      window.api.loginStatus('douyin'),
-      window.api.loginStatus('xiaohongshu'),
+      refreshLogins(),
       window.api.getPendingAnalysisCount()
     ])
     setTasks(nextTasks)
     setPipeline(nextPipeline)
     setSettings(config.leadSettings)
-    setLogins({
-      douyin: douyin.loggedIn,
-      xiaohongshu: xiaohongshu.loggedIn
-    })
     setPendingAnalysisCount(pendingCount)
-    return { nextTasks, settings: config.leadSettings }
-  }, [])
+    return { nextTasks, settings: config.leadSettings, logins: nextLogins }
+  }, [refreshLogins])
 
   useEffect(() => {
     void refresh()
       .then(({ nextTasks, settings: nextSettings }) => {
+        if (initialized) return
         if (nextTasks.length > 0) {
           setSelectedId(nextTasks[0].id)
-          setForm(createForm(nextSettings, nextTasks[0]))
+          const nextForm = createForm(nextSettings, nextTasks[0])
+          setForm(nextForm)
+          setSavedSnapshot(formSnapshot(nextForm))
         } else {
-          setForm(createForm(nextSettings))
+          const nextForm = createForm(nextSettings)
+          setForm(nextForm)
+          setSavedSnapshot(formSnapshot(nextForm))
         }
+        setInitialized(true)
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setLoading(false))
-  }, [refresh])
+  }, [initialized, refresh])
+
+  // 采集页 keep-alive：切回本页时刷新登录态，避免「已登录仍提示未登录」
+  useEffect(() => {
+    if (!props.active) return
+    void refreshLogins().catch(() => {
+      /* 登录态刷新失败不打断编辑 */
+    })
+  }, [props.active, refreshLogins])
 
   useEffect(() => {
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
@@ -174,11 +217,17 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
     () => tasks.find((task) => task.id === selectedId),
     [selectedId, tasks]
   )
+  const isNewTask = selectedId == null
+  const isDirty = formSnapshot(form) !== savedSnapshot
   const invalidUrls = useMemo(() => findInvalidCrawlTaskUrls(form.urlsText), [form.urlsText])
   const hasInput = Boolean(form.keywordsText.trim() || form.urlsText.trim())
   const missingLoginPlatforms = requiredPlatforms(form.platform).filter(
     (platform) => !logins[platform]
   )
+  // 仅当「正在编辑的任务」本身在采集时禁用保存；新建(selectedId=null)绝不能因 runningTaskId=null 被误禁用
+  const editingRunningTask =
+    selectedId != null && pipeline.runningTaskId != null && pipeline.runningTaskId === selectedId
+  const saveDisabled = loading || saving || editingRunningTask
   const startDisabled =
     loading || saving || pipeline.busy || !hasInput || invalidUrls.length > 0 ||
     missingLoginPlatforms.length > 0
@@ -187,6 +236,11 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
       ? '正在采集…'
       : '其他任务正在采集'
     : '开始采集'
+  const saveButtonLabel = saving
+    ? '保存中…'
+    : isNewTask
+      ? '保存新任务'
+      : '保存修改'
 
   function updateForm<K extends keyof CrawlTaskFormValues>(
     key: K,
@@ -195,21 +249,37 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
     setForm((current) => ({ ...current, [key]: value }))
   }
 
+  function confirmLeaveDirty(): boolean {
+    if (!isDirty) return true
+    return window.confirm('当前内容尚未保存，确定离开并丢弃修改吗？')
+  }
+
   function selectTask(task: CrawlTask): void {
+    if (task.id === selectedId) return
+    if (!confirmLeaveDirty()) return
     setSelectedId(task.id)
-    setForm(createForm(settings, task))
+    const nextForm = createForm(settings, task)
+    setForm(nextForm)
+    setSavedSnapshot(formSnapshot(nextForm))
     setError('')
     setMessage('')
   }
 
   function createNewTask(): void {
+    if (isNewTask && !isDirty) {
+      setMessage('已在新建模式，填写右侧内容后点「保存新任务」即可。')
+      return
+    }
+    if (!confirmLeaveDirty()) return
     setSelectedId(null)
-    setForm(createForm(settings))
+    const nextForm = createForm(settings)
+    setForm(nextForm)
+    setSavedSnapshot(formSnapshot(nextForm))
     setError('')
-    setMessage('已新建空白配置，填写后保存即可。')
+    setMessage('已进入新建模式：保存后会出现在左侧列表，不会改动已有任务。')
   }
 
-  async function saveCurrent(): Promise<CrawlTask | null> {
+  async function saveCurrent(options?: { asNew?: boolean }): Promise<CrawlTask | null> {
     setError('')
     setMessage('')
     if (!hasInput) {
@@ -224,17 +294,20 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
     setSaving(true)
     try {
       const now = new Date().toISOString()
+      const asNew = Boolean(options?.asNew) || isNewTask
       const task = buildCrawlTask(form, {
-        id: selectedTask?.id ?? crypto.randomUUID(),
+        id: asNew ? crypto.randomUUID() : (selectedTask?.id ?? crypto.randomUUID()),
         now,
-        existing: selectedTask
+        existing: asNew ? undefined : selectedTask
       })
       const saved = await window.api.saveCrawlTask(task)
       const nextTasks = await window.api.listCrawlTasks()
       setTasks(nextTasks)
       setSelectedId(saved.id)
-      setForm(createForm(settings, saved))
-      setMessage('任务配置已保存。')
+      const nextForm = createForm(settings, saved)
+      setForm(nextForm)
+      setSavedSnapshot(formSnapshot(nextForm))
+      setMessage(asNew ? '新任务已保存。' : '任务修改已保存。')
       return saved
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
@@ -245,6 +318,17 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   }
 
   async function startCurrent(): Promise<void> {
+    const latestLogins = await refreshLogins().catch(() => logins)
+    const stillMissing = requiredPlatforms(form.platform).filter(
+      (platform) => !latestLogins[platform]
+    )
+    if (stillMissing.length > 0) {
+      setError(
+        `${stillMissing.map((platform) => PLATFORM_LABELS[platform]).join('、')}尚未登录，请先去平台登录后再采集。`
+      )
+      return
+    }
+
     const task = await saveCurrent()
     if (!task) return
     setError('')
@@ -311,7 +395,9 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
       setTasks(nextTasks)
       const next = nextTasks[0]
       setSelectedId(next?.id ?? null)
-      setForm(createForm(settings, next))
+      const nextForm = createForm(settings, next)
+      setForm(nextForm)
+      setSavedSnapshot(formSnapshot(nextForm))
       setMessage('任务已删除。')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
@@ -329,7 +415,7 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
           <h2>采集任务</h2>
           <p className="muted">保存多组采集配置，需要时任选一组开始；同一时间只运行一组。</p>
         </div>
-        <button className="ghost" type="button" onClick={createNewTask}>
+        <button className="primary" type="button" onClick={createNewTask}>
           新建任务
         </button>
       </header>
@@ -341,6 +427,17 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
           {!loading && tasks.length === 0 ? (
             <p className="muted crawl-empty">还没有任务，先在右侧填写并保存。</p>
           ) : null}
+          <button
+            className={`crawl-task-item crawl-task-item--new ${isNewTask ? 'active' : ''}`}
+            type="button"
+            onClick={createNewTask}
+          >
+            <span className="crawl-task-item__head">
+              <strong>＋ 新建空白任务</strong>
+              {isNewTask ? <span className="crawl-status crawl-status--running">编辑中</span> : null}
+            </span>
+            <span>不会改动左侧已有任务</span>
+          </button>
           {tasks.map((task) => (
             <button
               className={`crawl-task-item ${selectedId === task.id ? 'active' : ''}`}
@@ -365,7 +462,7 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
           <div className="settings-card__head">
             <div>
               <h3 className="settings-card__title">
-                {selectedTask ? '编辑任务' : '新任务'}
+                {isNewTask ? '新建任务' : '编辑任务'}
               </h3>
               <p className="muted settings-card__desc">关键词和内容链接至少填写一项。</p>
             </div>
@@ -380,6 +477,19 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
               </button>
             ) : null}
           </div>
+
+          {isNewTask ? (
+            <div className="crawl-mode-banner crawl-mode-banner--new" role="status">
+              当前是<strong>新建</strong>：点「保存新任务」后才会加入左侧列表，不会覆盖已有任务。
+              {isDirty ? ' · 有未保存内容' : ''}
+            </div>
+          ) : (
+            <div className="crawl-mode-banner" role="status">
+              正在修改「{selectedTask ? taskTitle(selectedTask) : '任务'}」。
+              若要另起一组，请点左上角「新建任务」或下方「另存为新任务」。
+              {isDirty ? ' · 有未保存修改' : ''}
+            </div>
+          )}
 
           <label className="field">
             <span>采集平台</span>
@@ -455,6 +565,41 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
             </label>
           </div>
 
+          <div className="crawl-number-grid">
+            <label className="field">
+              <span>内容排序</span>
+              <select
+                value={form.contentSort}
+                onChange={(event) =>
+                  updateForm('contentSort', event.target.value as ContentSortMode)
+                }
+              >
+                {CONTENT_SORT_OPTIONS.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {CONTENT_SORT_LABELS[mode]}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">搜索笔记/视频时优先按此顺序采集。</span>
+            </label>
+            <label className="field">
+              <span>评论排序</span>
+              <select
+                value={form.commentSort}
+                onChange={(event) =>
+                  updateForm('commentSort', event.target.value as CommentSortMode)
+                }
+              >
+                {COMMENT_SORT_OPTIONS.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {COMMENT_SORT_LABELS[mode]}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">拉取评论时尽量按此顺序（平台支持时生效）。</span>
+            </label>
+          </div>
+
           <div className="crawl-schedule">
             <label className="backup-check">
               <input
@@ -482,23 +627,55 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
                 {missingLoginPlatforms.map((platform) => PLATFORM_LABELS[platform]).join('、')}
                 尚未登录，登录后才能开始采集。
               </span>
-              {props.onOpenLogin ? (
-                <button className="ghost" type="button" onClick={props.onOpenLogin}>
-                  去平台登录
+              <span className="crawl-login-tip__actions">
+                <button
+                  className="ghost"
+                  type="button"
+                  onClick={() =>
+                    void refreshLogins()
+                      .then((next) => {
+                        const still = requiredPlatforms(form.platform).filter((p) => !next[p])
+                        setMessage(
+                          still.length === 0
+                            ? '登录状态已更新：可以开始采集。'
+                            : '仍显示未登录。若刚扫码完成，请稍等几秒再点刷新。'
+                        )
+                      })
+                      .catch((reason) =>
+                        setError(reason instanceof Error ? reason.message : String(reason))
+                      )
+                  }
+                >
+                  刷新登录状态
                 </button>
-              ) : null}
+                {props.onOpenLogin ? (
+                  <button className="ghost" type="button" onClick={props.onOpenLogin}>
+                    去平台登录
+                  </button>
+                ) : null}
+              </span>
             </div>
           ) : null}
 
-          <div className="settings-actions crawl-actions">
+          <div className="settings-actions crawl-actions crawl-actions--sticky">
             <button
-              className="ghost"
+              className={isNewTask || isDirty ? 'primary' : 'ghost'}
               type="button"
-              disabled={loading || saving || pipeline.runningTaskId === selectedId}
+              disabled={saveDisabled}
               onClick={() => void saveCurrent()}
             >
-              {saving ? '保存中…' : '保存配置'}
+              {saveButtonLabel}
             </button>
+            {!isNewTask ? (
+              <button
+                className="ghost"
+                type="button"
+                disabled={saveDisabled || !hasInput}
+                onClick={() => void saveCurrent({ asNew: true })}
+              >
+                另存为新任务
+              </button>
+            ) : null}
             <button
               className="primary"
               type="button"

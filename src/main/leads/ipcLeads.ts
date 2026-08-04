@@ -1,12 +1,22 @@
-import { BrowserWindow, ipcMain, shell } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
+import type { LeadCleanupCriteria } from '../../shared/leadCleanup'
+import type { LeadSourceRef } from '../../shared/leadSourceUrl'
 import { IpcChannels } from '../../shared/ipcChannels'
 import type { CrawlTask, LeadStatus } from '../../shared/leads'
+import { openLeadSourceInApp } from './openLeadSource'
 import {
   deleteCrawlTask,
   listCrawlTasks,
   saveCrawlTask
 } from './crawlTaskStore'
-import { listLeads, updateLeadStatus, type LeadListFilter } from './leadStore'
+import {
+  cleanupLeads,
+  deleteLeads,
+  listLeads,
+  previewCleanupLeads,
+  updateLeadStatus,
+  type LeadListFilter
+} from './leadStore'
 import {
   beginCrawlTask,
   getPipelineState,
@@ -62,17 +72,31 @@ export function registerLeadIpc(getMainWindow: () => BrowserWindow | null): void
     return lead
   })
 
+  ipcMain.handle(IpcChannels.leadDelete, (_e, ids: string[]) => {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new Error('请先勾选要删除的线索。')
+    }
+    return deleteLeads(ids)
+  })
+
+  ipcMain.handle(IpcChannels.leadCleanupPreview, (_e, criteria: LeadCleanupCriteria) =>
+    previewCleanupLeads(criteria ?? {})
+  )
+
+  ipcMain.handle(IpcChannels.leadCleanup, (_e, criteria: LeadCleanupCriteria) =>
+    cleanupLeads(criteria ?? {})
+  )
+
   ipcMain.handle(IpcChannels.leadPendingCount, () => listPending().length)
 
   ipcMain.handle(IpcChannels.leadPendingRetry, async () => {
     await retryPendingAnalysis((line) => sendCrawlLog(getMainWindow, 'pending', line))
   })
 
-  ipcMain.handle(IpcChannels.leadOpenExternal, async (_e, url: string) => {
-    const trimmed = typeof url === 'string' ? url.trim() : ''
-    if (!/^https?:\/\//i.test(trimmed)) {
-      throw new Error('仅支持通过 http(s) 打开外链。')
+  ipcMain.handle(IpcChannels.leadOpenExternal, async (_e, lead: LeadSourceRef) => {
+    if (!lead || typeof lead !== 'object') {
+      throw new Error('缺少线索信息，无法打开来源。')
     }
-    await shell.openExternal(trimmed)
+    return openLeadSourceInApp(lead, getMainWindow())
   })
 }

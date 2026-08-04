@@ -17,6 +17,11 @@ import {
 import type { AppConfig } from '../shared/types'
 import { onConfigChanged, readConfig, updateConfig } from './configStore'
 import {
+  collectLeadsBackup,
+  leadsChangeFingerprint,
+  restoreLeadsBackup
+} from './leads/leadsBackup'
+import {
   collectTasksBackup,
   restoreTasksBackup,
   tasksChangeFingerprint
@@ -92,7 +97,10 @@ function buildSections(
   selected: Partial<Record<BackupSectionId, boolean>>
 ): BackupSectionsPayload {
   const config = readConfig()
-  const extras = selected.tasks ? { tasks: collectTasksBackup() } : undefined
+  const extras = {
+    tasks: selected.tasks ? collectTasksBackup() : undefined,
+    leads: selected.leads ? collectLeadsBackup() : undefined
+  }
   return extractSections(config, selected, extras)
 }
 
@@ -100,10 +108,11 @@ function contentFingerprint(
   selected: Partial<Record<BackupSectionId, boolean>>
 ): string {
   const config = readConfig()
-  const sections = extractSections(config, { ...selected, tasks: false })
+  const sections = extractSections(config, { ...selected, tasks: false, leads: false })
   const base = hashSections(sections)
   const tasksPart = selected.tasks ? tasksChangeFingerprint() : ''
-  return `${base}|tasks:${tasksPart}`
+  const leadsPart = selected.leads ? leadsChangeFingerprint() : ''
+  return `${base}|tasks:${tasksPart}|leads:${leadsPart}`
 }
 
 function writeBackupZip(filePath: string, kind: 'auto' | 'manual', sections: BackupSectionsPayload): void {
@@ -283,11 +292,15 @@ export function restoreBackup(options: {
     mode: options.mode
   })
   const restoreTasks = Boolean(options.selected.tasks && options.sections.tasks)
-  if (Object.keys(patch).length === 0 && !restoreTasks) {
+  const restoreLeads = Boolean(options.selected.leads && options.sections.leads)
+  if (Object.keys(patch).length === 0 && !restoreTasks && !restoreLeads) {
     throw new Error('未选择任何可恢复的内容')
   }
   if (restoreTasks && options.sections.tasks) {
     restoreTasksBackup(options.sections.tasks, options.mode)
+  }
+  if (restoreLeads && options.sections.leads) {
+    restoreLeadsBackup(options.sections.leads, options.mode)
   }
   if (Object.keys(patch).length > 0) {
     return updateConfig(patch)

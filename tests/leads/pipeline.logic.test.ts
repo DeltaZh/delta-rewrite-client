@@ -5,6 +5,7 @@ import {
   isContinuousFailureThresholdReached,
   isPipelineBusy,
   nextConsecutiveFailureCount,
+  nextHumanRequestIntervalMs,
   normalizeRequestInterval,
   selectTaskPlatforms,
   shouldPauseTaskOnContinuousNetworkFailure
@@ -40,6 +41,14 @@ describe('pipelineLogic', () => {
     expect(normalizeRequestInterval(1000)).toBe(3000)
     expect(normalizeRequestInterval(10_000)).toBe(10_000)
     expect(normalizeRequestInterval(90_000)).toBe(60_000)
+  })
+
+  it('真人化间隔落在 3～10 秒', () => {
+    expect(nextHumanRequestIntervalMs(() => 0)).toBe(3000)
+    expect(nextHumanRequestIntervalMs(() => 0.999999)).toBe(10000)
+    const mid = nextHumanRequestIntervalMs(() => 0.5)
+    expect(mid).toBeGreaterThanOrEqual(3000)
+    expect(mid).toBeLessThanOrEqual(10000)
   })
 
   it('连续失败成功后归零，达到阈值时暂停', () => {

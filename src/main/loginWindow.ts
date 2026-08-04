@@ -1,4 +1,5 @@
 import { BrowserWindow, session } from 'electron'
+import { isDouyinLoginCookies, isXiaohongshuLoginCookies } from '../shared/loginCookies'
 import { Platform } from '../shared/types'
 
 const LOGIN_URLS: Record<Platform, string> = {
@@ -39,12 +40,12 @@ export function openLoginWindow(platform: Platform, parent?: BrowserWindow | nul
 
 export async function checkLoginStatus(platform: Platform): Promise<boolean> {
   const ses = session.fromPartition(PARTITION[platform])
-  const url = LOGIN_URLS[platform]
-  const cookies = await ses.cookies.get({ url })
+  // 取分区内全部 Cookie，避免按 URL 过滤漏掉 .xiaohongshu.com 等域下的登录凭证
+  const cookies = await ses.cookies.get({})
   if (platform === 'douyin') {
-    return cookies.some((c) => /sessionid|passport|uid/i.test(c.name) && Boolean(c.value))
+    return isDouyinLoginCookies(cookies)
   }
-  return cookies.some((c) => /web_session|customer-sso|sid/i.test(c.name) && Boolean(c.value))
+  return isXiaohongshuLoginCookies(cookies)
 }
 
 export async function clearLogin(platform: Platform): Promise<void> {

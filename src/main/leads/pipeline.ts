@@ -13,7 +13,7 @@ import { judgeComments, judgeNote } from './judge'
 import { listLeads, upsertLead } from './leadStore'
 import {
   isPipelineBusy,
-  normalizeRequestInterval,
+  nextHumanRequestIntervalMs,
   selectTaskPlatforms,
   shouldPauseTaskOnContinuousNetworkFailure
 } from './pipelineLogic'
@@ -176,7 +176,6 @@ async function runLockedCrawlTask(
     }
 
     const config = readConfig()
-    const intervalMs = normalizeRequestInterval(config.leadSettings.requestIntervalMs)
     const parsedUrls = parseLeadUrls(task.urls)
     if (parsedUrls.bad.length > 0) {
       emitLog(onLog, 'warn', `有 ${parsedUrls.bad.length} 条链接无法识别，已跳过。`)
@@ -212,12 +211,12 @@ async function runLockedCrawlTask(
           task,
           platform,
           urls: usableUrls,
-          intervalMs,
+          intervalMs: nextHumanRequestIntervalMs(),
           seenCommentKeys,
           seenNoteKeys,
           emitLog: (level, message) => emitLog(onLog, level, message),
           assertCanContinue,
-          waitAfterAction: () => sleepWithControl(intervalMs)
+          waitAfterAction: () => sleepWithControl(nextHumanRequestIntervalMs())
         })
         branchErrors.push(...errors)
         completedBranches += 1
@@ -333,7 +332,6 @@ export async function retryPendingAnalysis(
 
   pendingRetryRunning = true
   const config = readConfig()
-  const intervalMs = normalizeRequestInterval(config.leadSettings.requestIntervalMs)
   try {
     for (const item of listPending()) {
       let performedNetworkAction = false
@@ -349,7 +347,7 @@ export async function retryPendingAnalysis(
               model: config.textModel
             }
           )
-          if (result.intentScore >= minScore && item.comment.userId) {
+          if (result.intentScore >= minScore && item.comment.commentId) {
             upsertLead(
               createCommentLead(item.taskId, item.content, item.comment, result)
             )
@@ -368,8 +366,7 @@ export async function retryPendingAnalysis(
             }
           )
           if (result.isStrongNoteIntent && result.intentScore >= minScore) {
-            const lead = createNoteLead(item.taskId, item.content, result)
-            if (lead) upsertLead(lead)
+            upsertLead(createNoteLead(item.taskId, item.content, result))
           }
           markNoteProcessed(item.content.platform, item.content.contentId)
         } else {
@@ -384,7 +381,9 @@ export async function retryPendingAnalysis(
         emitLog(onLog, 'warn', `待分析记录 ${item.id} 重试失败：${normalized.message}`)
       } finally {
         if (performedNetworkAction) {
-          await new Promise((resolve) => setTimeout(resolve, intervalMs))
+          await new Promise((resolve) =>
+            setTimeout(resolve, nextHumanRequestIntervalMs())
+          )
         }
       }
     }

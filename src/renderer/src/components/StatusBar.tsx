@@ -1,26 +1,37 @@
-import { UsageTotals, ThemeId } from '@shared/types'
+import { ThemeId } from '@shared/types'
 import { ThemeSwitcher } from './ThemeSwitcher'
 
+export type CrawlStatusBarInfo = {
+  busy: boolean
+  latestMessage: string
+  level: 'info' | 'warn' | 'error'
+}
+
 export function StatusBar(props: {
-  sessionUsage: UsageTotals
-  totals: UsageTotals
   theme: ThemeId
   onThemeChange: (theme: ThemeId) => void
+  crawlStatus?: CrawlStatusBarInfo | null
+  onOpenCrawlTasks?: () => void
 }): JSX.Element {
+  const crawl = props.crawlStatus
+  const showCrawl = Boolean(crawl && (crawl.busy || crawl.latestMessage))
+
   return (
     <footer className="status-bar">
       <div className="status-bar-main">
-        <span>
-          本次 {props.sessionUsage.promptTokens + props.sessionUsage.completionTokens} tok · 图{' '}
-          {props.sessionUsage.imageCalls} · ≈¥{props.sessionUsage.estimatedCostYuan.toFixed(3)}
-        </span>
-        <span>
-          累计 {props.totals.promptTokens + props.totals.completionTokens} tok · 图{' '}
-          {props.totals.imageCalls} · ≈¥{props.totals.estimatedCostYuan.toFixed(3)}
-        </span>
-        <span className="muted" title="以阿里云账单为准，此处为本地估算">
-          费用为本地估算
-        </span>
+        {showCrawl && crawl ? (
+          <button
+            type="button"
+            className={`status-crawl status-crawl--${crawl.level}${crawl.busy ? ' status-crawl--busy' : ''}`}
+            title={crawl.latestMessage}
+            onClick={() => props.onOpenCrawlTasks?.()}
+          >
+            <span className="status-crawl__label">{crawl.busy ? '采集中' : '采集'}</span>
+            <span className="status-crawl__msg">{crawl.latestMessage || '正在准备…'}</span>
+          </button>
+        ) : (
+          <span className="muted">就绪</span>
+        )}
         <div style={{ marginLeft: 'auto' }}>
           <ThemeSwitcher value={props.theme} onChange={props.onThemeChange} />
         </div>

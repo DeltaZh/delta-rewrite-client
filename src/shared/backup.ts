@@ -1,3 +1,4 @@
+import type { CrawlTask, Lead, LeadSettings, PendingAnalysisItem } from './leads'
 import type { AppConfig, PromptPack, TaskRecord, UsageTotals } from './types'
 import { mergePromptPack } from './promptDefaults'
 
@@ -5,9 +6,19 @@ import { mergePromptPack } from './promptDefaults'
 export type BackupSectionId =
   | 'promptPack'
   | 'tasks'
+  | 'leads'
   | 'appPreferences'
   | 'usageTotals'
   | 'backupSettings'
+
+/** 获客：采集任务、线索库、待分析、已处理键、线索判断规则 */
+export interface LeadsBackupPayload {
+  crawlTasks: CrawlTask[]
+  leads: Lead[]
+  pendingAnalysis: PendingAnalysisItem[]
+  processedKeys: unknown[]
+  leadSettings: LeadSettings
+}
 
 export interface BackupSectionMeta {
   id: BackupSectionId
@@ -27,14 +38,14 @@ export const BACKUP_SECTION_METAS: BackupSectionMeta[] = [
     description: '历史任务文案、对话与本地图片资源'
   },
   {
+    id: 'leads',
+    label: '获客数据',
+    description: '采集任务、线索中心、待分析队列与线索判断规则'
+  },
+  {
     id: 'appPreferences',
     label: '应用偏好',
     description: '主题、文本/生图模型、默认仿写与出图模式等'
-  },
-  {
-    id: 'usageTotals',
-    label: '本地用量累计',
-    description: '本机累计 token / 生图次数估算（不含云端账单）'
   },
   {
     id: 'backupSettings',
@@ -77,6 +88,7 @@ export const DEFAULT_BACKUP_SETTINGS: BackupSettings = {
   sections: {
     promptPack: true,
     tasks: true,
+    leads: true,
     appPreferences: true,
     usageTotals: false,
     backupSettings: true
@@ -95,6 +107,7 @@ export interface AppPreferencesSnapshot {
 export interface BackupSectionsPayload {
   promptPack?: PromptPack
   tasks?: TasksBackupPayload
+  leads?: LeadsBackupPayload
   appPreferences?: AppPreferencesSnapshot
   usageTotals?: UsageTotals
   backupSettings?: BackupSettings
@@ -114,20 +127,23 @@ export type RestoreMode = 'overwrite' | 'append'
 export function mergeBackupSettings(
   partial?: Partial<BackupSettings> | null
 ): BackupSettings {
+  const sections = {
+    ...DEFAULT_BACKUP_SETTINGS.sections,
+    ...(partial?.sections ?? {}),
+    // 用量累计已从备份选项移除，始终不导出
+    usageTotals: false
+  }
   return {
     ...DEFAULT_BACKUP_SETTINGS,
     ...(partial ?? {}),
-    sections: {
-      ...DEFAULT_BACKUP_SETTINGS.sections,
-      ...(partial?.sections ?? {})
-    }
+    sections
   }
 }
 
 export function extractSections(
   config: AppConfig,
   selected: Partial<Record<BackupSectionId, boolean>>,
-  extras?: { tasks?: TasksBackupPayload }
+  extras?: { tasks?: TasksBackupPayload; leads?: LeadsBackupPayload }
 ): BackupSectionsPayload {
   const out: BackupSectionsPayload = {}
   if (selected.promptPack) {
@@ -135,6 +151,9 @@ export function extractSections(
   }
   if (selected.tasks && extras?.tasks) {
     out.tasks = extras.tasks
+  }
+  if (selected.leads && extras?.leads) {
+    out.leads = extras.leads
   }
   if (selected.appPreferences) {
     out.appPreferences = {

@@ -1,3 +1,9 @@
+import {
+  isCommentSortMode,
+  isContentSortMode,
+  type CommentSortMode,
+  type ContentSortMode
+} from '@shared/crawlSort'
 import { LEAD_LIMITS, type CrawlPlatform, type CrawlTask } from '@shared/leads'
 import { parseLeadUrls } from '@shared/leadUrl'
 
@@ -8,6 +14,8 @@ export interface CrawlTaskFormValues {
   maxNotesPerKeyword: string
   maxCommentsPerNote: string
   minIntentScore: string
+  contentSort: ContentSortMode
+  commentSort: CommentSortMode
   scheduleEnabled: boolean
   scheduleIntervalMinutes: string
 }
@@ -58,6 +66,8 @@ export function buildCrawlTask(
       LEAD_LIMITS.maxCommentsPerNote
     ),
     minIntentScore: clampInteger(form.minIntentScore, 60, 0, 100),
+    contentSort: isContentSortMode(form.contentSort) ? form.contentSort : 'general',
+    commentSort: isCommentSortMode(form.commentSort) ? form.commentSort : 'default',
     scheduleEnabled: form.scheduleEnabled,
     scheduleIntervalMinutes: clampInteger(
       form.scheduleIntervalMinutes,

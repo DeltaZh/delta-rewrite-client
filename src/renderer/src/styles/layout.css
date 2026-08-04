@@ -132,6 +132,49 @@
   align-items: center;
 }
 
+.status-crawl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, 55vw);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.status-crawl--busy {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+}
+
+.status-crawl--warn {
+  border-color: color-mix(in srgb, #d97706 55%, var(--border));
+  background: color-mix(in srgb, #d97706 12%, var(--bg));
+}
+
+.status-crawl--error {
+  border-color: color-mix(in srgb, #dc2626 55%, var(--border));
+  background: color-mix(in srgb, #dc2626 10%, var(--bg));
+}
+
+.status-crawl__label {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.status-crawl__msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
 .status-bar-legal {
   display: flex;
   flex-direction: column;
@@ -1151,6 +1194,33 @@ button:disabled {
   background: color-mix(in srgb, var(--accent) 8%, var(--bg));
 }
 
+.crawl-task-item--new {
+  border-style: dashed;
+  color: var(--text);
+}
+
+.crawl-mode-banner {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text-muted) 8%, var(--bg));
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.crawl-mode-banner--new {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+}
+
+.crawl-login-tip__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .crawl-task-item__head {
   display: flex;
   align-items: flex-start;
@@ -1234,6 +1304,19 @@ button:disabled {
 .crawl-actions {
   padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+.crawl-actions--sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 8px;
+  padding: 12px 0 4px;
+  background: linear-gradient(
+    to top,
+    var(--bg-elevated, var(--bg)) 70%,
+    color-mix(in srgb, var(--bg-elevated, var(--bg)) 70%, transparent)
+  );
 }
 
 .crawl-editor .settings-toast {
@@ -1330,6 +1413,39 @@ button:disabled {
   font-size: 12px;
 }
 
+.lead-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lead-cleanup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lead-cleanup__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.lead-cleanup__grid .field {
+  margin-bottom: 0;
+}
+
+.lead-feedback-line {
+  margin: 0;
+}
+
+button.lead-select-toggle.is-active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+}
+
 .lead-filters {
   display: grid;
   grid-template-columns: minmax(130px, 0.7fr) minmax(130px, 0.7fr) minmax(130px, 0.8fr) minmax(220px, 1.8fr);
@@ -1372,21 +1488,40 @@ button:disabled {
 .lead-item {
   display: flex;
   width: 100%;
-  flex-direction: column;
-  gap: 9px;
+  align-items: flex-start;
+  gap: 10px;
   padding: 13px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--text);
+}
+
+.lead-item:hover,
+.lead-item--selected {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+}
+
+.lead-item__check {
+  display: flex;
+  padding-top: 3px;
+  cursor: pointer;
+}
+
+.lead-item__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
   text-align: left;
   cursor: pointer;
   font: inherit;
-}
-
-.lead-item:hover {
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
 }
 
 .lead-item__head,
@@ -1560,13 +1695,19 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
-  .lead-filters {
+  .lead-filters,
+  .lead-cleanup__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .status-crawl {
+    max-width: 100%;
   }
 }
 
 @media (max-width: 620px) {
-  .lead-filters {
+  .lead-filters,
+  .lead-cleanup__grid {
     grid-template-columns: 1fr;
   }
 }

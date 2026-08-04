@@ -28,15 +28,19 @@ export function createCommentLead(
   result: LeadJudgeResult
 ): Lead {
   const now = new Date().toISOString()
+  const userId =
+    comment.userId?.trim() || `comment:${comment.platform}:${comment.commentId}`
+  // 线索上的 contentId 必须是父笔记/视频 ID（优先评论自带 note_id / aweme_id）
+  const parentContentId = comment.contentId?.trim() || content.contentId
   return {
     id: randomUUID(),
     sourceType: 'comment',
     platform: comment.platform,
-    contentId: content.contentId,
+    contentId: parentContentId,
     contentUrl: content.url,
     commentId: comment.commentId,
-    userId: comment.userId,
-    nickname: comment.nickname,
+    userId,
+    nickname: comment.nickname?.trim() || '未显示昵称',
     avatarUrl: comment.avatarUrl,
     rawText: comment.content,
     intentScore: result.intentScore,
@@ -50,21 +54,23 @@ export function createCommentLead(
   }
 }
 
+/** 缺作者信息时仍可入库：用笔记 ID 占位，保证能打开来源定位。 */
 export function createNoteLead(
   taskId: string | undefined,
   content: ContentCandidate,
   result: LeadJudgeResult
-): Lead | null {
-  if (!content.authorId) return null
+): Lead {
   const now = new Date().toISOString()
+  const userId =
+    content.authorId?.trim() || `note:${content.platform}:${content.contentId}`
   return {
     id: randomUUID(),
     sourceType: 'note',
     platform: content.platform,
     contentId: content.contentId,
     contentUrl: content.url,
-    userId: content.authorId,
-    nickname: content.authorName,
+    userId,
+    nickname: content.authorName?.trim() || '未显示作者',
     rawText: buildNoteText(content),
     intentScore: result.intentScore,
     tags: result.tags,

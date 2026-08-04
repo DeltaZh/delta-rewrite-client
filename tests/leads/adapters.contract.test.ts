@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createPlatformLeadAdapters } from '../../src/main/leads/adapters'
 import { ensureChineseError } from '../../src/main/leads/adapters/browserSession'
 import { asRecord, findRecords, limitItems, text } from '../../src/main/leads/adapters/jsonHelpers'
-import { uniqueBy } from '../../src/main/leads/adapters/types'
+import { uniqueBy, uniqueContentCandidates } from '../../src/main/leads/adapters/types'
+import type { ContentCandidate } from '../../src/shared/leads'
 
 describe('createPlatformLeadAdapters', () => {
   it('为抖音和小红书提供统一采集接口', () => {
@@ -28,6 +29,42 @@ describe('createPlatformLeadAdapters', () => {
 
     expect(comments).toHaveLength(2)
     expect(comments.map((comment) => comment.commentId)).toEqual(['comment-1', 'comment-2'])
+  })
+
+  it('笔记去重保留首次并合并后续的 xsec_token（防 DOM 覆盖搜索凭证）', () => {
+    const merged = uniqueContentCandidates([
+      {
+        platform: 'xiaohongshu',
+        contentId: 'note1',
+        url: 'https://www.xiaohongshu.com/explore/note1?xsec_token=tok',
+        source: 'search',
+        xsecToken: 'tok',
+        commentCount: 12
+      },
+      {
+        platform: 'xiaohongshu',
+        contentId: 'note1',
+        url: 'https://www.xiaohongshu.com/search_result/note1',
+        source: 'search',
+        title: '从 DOM 来的标题'
+      }
+    ] as ContentCandidate[])
+    expect(merged).toHaveLength(1)
+    expect(merged[0]?.xsecToken).toBe('tok')
+    expect(merged[0]?.title).toBe('从 DOM 来的标题')
+    expect(merged[0]?.commentCount).toBe(12)
+    expect(merged[0]?.url).toContain('xsec_token=tok')
+  })
+
+  it('uniqueBy 保留首次出现，不被后项覆盖', () => {
+    const rows = uniqueBy(
+      [
+        { id: 'a', value: 1 },
+        { id: 'a', value: 2 }
+      ],
+      (row) => row.id
+    )
+    expect(rows).toEqual([{ id: 'a', value: 1 }])
   })
 
   it('将英文异常包装为中文可读错误，并保留已有中文错误', () => {

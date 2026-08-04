@@ -127,7 +127,13 @@ export function LeadDetailDrawer({
 
         <footer className="lead-drawer__footer">
           <button className="primary" disabled={busy} type="button" onClick={() => void openSource()}>
-            {busy ? '处理中…' : '打开来源内容'}
+            {busy
+              ? '打开中…'
+              : lead.sourceType === 'comment'
+                ? '打开对应评论'
+                : lead.platform === 'douyin'
+                  ? '打开这条视频'
+                  : '打开这条笔记'}
           </button>
           {error ? <p className="error">{error}</p> : null}
         </footer>

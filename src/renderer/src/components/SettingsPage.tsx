@@ -12,21 +12,11 @@ import { ThemeSwitcher } from './ThemeSwitcher'
 
 const BAILIAN_CONSOLE = 'https://bailian.console.aliyun.com/'
 
-const MIN_REQUEST_INTERVAL_SEC = LEAD_LIMITS.minRequestIntervalMs / 1000
-const MAX_REQUEST_INTERVAL_SEC = LEAD_LIMITS.maxRequestIntervalMs / 1000
-const DEFAULT_REQUEST_INTERVAL_SEC = 10
-
-function clampRequestIntervalSeconds(seconds: number): number {
-  return Math.min(
-    MAX_REQUEST_INTERVAL_SEC,
-    Math.max(MIN_REQUEST_INTERVAL_SEC, seconds || DEFAULT_REQUEST_INTERVAL_SEC)
-  )
-}
-
 function emptySectionMap(value = false): Record<BackupSectionId, boolean> {
   return {
     promptPack: value,
     tasks: value,
+    leads: value,
     appPreferences: value,
     usageTotals: value,
     backupSettings: value
@@ -49,9 +39,6 @@ export function SettingsPage(props: {
 
   const leadSettings = props.config.leadSettings
   const [businessRules, setBusinessRules] = useState(leadSettings.businessRules)
-  const [requestIntervalSec, setRequestIntervalSec] = useState(
-    String(leadSettings.requestIntervalMs / 1000)
-  )
 
   const backup = props.config.backupSettings
   const [autoEnabled, setAutoEnabled] = useState(backup.autoBackupEnabled)
@@ -86,8 +73,7 @@ export function SettingsPage(props: {
 
   useEffect(() => {
     setBusinessRules(leadSettings.businessRules)
-    setRequestIntervalSec(String(leadSettings.requestIntervalMs / 1000))
-  }, [leadSettings.businessRules, leadSettings.requestIntervalMs])
+  }, [leadSettings.businessRules])
 
   const lastBackupLabel = useMemo(() => {
     if (!backup.lastBackupAt) return '尚未自动备份'
@@ -107,15 +93,12 @@ export function SettingsPage(props: {
   }
 
   async function saveLeadSettings(): Promise<void> {
-    const intervalSec = clampRequestIntervalSeconds(Number(requestIntervalSec))
     await props.onSaveConfig({
       leadSettings: {
         ...leadSettings,
-        businessRules: businessRules.trim() || DEFAULT_LEAD_BUSINESS_RULES,
-        requestIntervalMs: intervalSec * 1000
+        businessRules: businessRules.trim() || DEFAULT_LEAD_BUSINESS_RULES
       }
     })
-    setRequestIntervalSec(String(intervalSec))
     setMessage('线索判断规则已保存')
   }
 
@@ -234,21 +217,11 @@ export function SettingsPage(props: {
             placeholder="描述如何识别潜在线索、如何打分、哪些评论应排除"
           />
         </label>
-        <div className="field" style={{ marginTop: 12, maxWidth: 280 }}>
-          <span>采集请求间隔（秒）</span>
-          <input
-            type="number"
-            min={MIN_REQUEST_INTERVAL_SEC}
-            max={MAX_REQUEST_INTERVAL_SEC}
-            step={1}
-            value={requestIntervalSec}
-            onChange={(e) => setRequestIntervalSec(e.target.value)}
-          />
-          <span className="field-hint">
-            两次平台请求之间至少等待 {MIN_REQUEST_INTERVAL_SEC} 秒，最多 {MAX_REQUEST_INTERVAL_SEC}{' '}
-            秒，默认 {DEFAULT_REQUEST_INTERVAL_SEC} 秒。
-          </span>
-        </div>
+        <p className="muted field-hint" style={{ marginTop: 12 }}>
+          采集间隔已自动在 {LEAD_LIMITS.minRequestIntervalMs / 1000}～
+          {LEAD_LIMITS.humanRequestIntervalMaxMs / 1000}{' '}
+          秒内随机，更接近真人操作，无需再手动设置固定秒数。
+        </p>
         <div className="settings-actions">
           <button className="primary" onClick={() => void saveLeadSettings()}>
             保存
@@ -461,7 +434,7 @@ export function SettingsPage(props: {
               >
                 <option value="overwrite">覆盖（替换所选内容；历史任务将清空后写入）</option>
                 <option value="append">
-                  追加（提示词去重合并；历史任务按 id 跳过已有；用量累加）
+                  追加（提示词去重合并；历史任务按 id 跳过已有）
                 </option>
               </select>
             </div>

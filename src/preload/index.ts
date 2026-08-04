@@ -19,6 +19,8 @@ import type {
   UsageTotals
 } from '../shared/types'
 import type { BackupSectionsPayload } from '../shared/backup'
+import type { LeadCleanupCriteria } from '../shared/leadCleanup'
+import type { LeadSourceRef } from '../shared/leadSourceUrl'
 
 const api = {
   getConfig: (): Promise<AppConfig> => ipcRenderer.invoke(IpcChannels.configGet),
@@ -169,8 +171,16 @@ const api = {
   }): Promise<Lead[]> => ipcRenderer.invoke(IpcChannels.leadList, filter),
   updateLeadStatus: (id: string, status: LeadStatus): Promise<Lead> =>
     ipcRenderer.invoke(IpcChannels.leadStatus, id, status),
-  openExternal: (url: string): Promise<void> =>
-    ipcRenderer.invoke(IpcChannels.leadOpenExternal, url),
+  deleteLeads: (ids: string[]): Promise<number> =>
+    ipcRenderer.invoke(IpcChannels.leadDelete, ids),
+  previewCleanupLeads: (criteria: LeadCleanupCriteria): Promise<number> =>
+    ipcRenderer.invoke(IpcChannels.leadCleanupPreview, criteria),
+  cleanupLeads: (criteria: LeadCleanupCriteria): Promise<number> =>
+    ipcRenderer.invoke(IpcChannels.leadCleanup, criteria),
+  openLeadSource: (
+    lead: LeadSourceRef
+  ): Promise<{ url: string; located: boolean; logPath: string }> =>
+    ipcRenderer.invoke(IpcChannels.leadOpenExternal, lead),
   getPendingAnalysisCount: (): Promise<number> =>
     ipcRenderer.invoke(IpcChannels.leadPendingCount),
   retryPendingAnalysis: (): Promise<void> =>

@@ -130,7 +130,10 @@ async function discoverContent(
     const attempt = await attemptNetworkAction(
       context,
       `搜索关键词“${keyword}”`,
-      () => adapter.searchNotes(keyword, noteLimit)
+      () =>
+        adapter.searchNotes(keyword, noteLimit, {
+          contentSort: context.task.contentSort ?? 'general'
+        })
     )
     throwWhenFailureThresholdReached(attempt)
     if (!attempt.ok) continue
@@ -166,7 +169,7 @@ async function analyzeComments(
 ): Promise<void> {
   const config = readConfig()
   const eligible = comments.filter((comment) => {
-    if (!comment.userId || isGarbageComment(comment.content)) return false
+    if (!comment.commentId || isGarbageComment(comment.content)) return false
     const key = commentKey(comment)
     if (context.seenCommentKeys.has(key)) return false
     context.seenCommentKeys.add(key)
@@ -258,15 +261,7 @@ async function analyzeNote(
 
   const result = attempt.value
   if (result.isStrongNoteIntent && result.intentScore >= context.task.minIntentScore) {
-    const lead = createNoteLead(context.task.id, content, result)
-    if (lead) {
-      upsertLead(lead)
-    } else {
-      context.emitLog(
-        'warn',
-        `内容 ${content.contentId} 缺少作者信息，无法作为正文线索入库。`
-      )
-    }
+    upsertLead(createNoteLead(context.task.id, content, result))
   }
   markNoteProcessed(content.platform, content.contentId)
   context.seenNoteKeys.add(key)
@@ -290,19 +285,55 @@ export async function runPlatform(options: PlatformRunOptions): Promise<string[]
     1,
     Math.min(LEAD_LIMITS.maxCommentsPerNote, context.task.maxCommentsPerNote)
   )
+  const withOpenCred = contents.filter(
+    (item) =>
+      item.platform !== 'xiaohongshu' ||
+      Boolean(item.xsecToken?.trim()) ||
+      /xsec_token=/.test(item.url || '')
+  )
+  if (context.platform === 'xiaohongshu' && withOpenCred.length < contents.length) {
+    context.emitLog(
+      'warn',
+      `有 ${contents.length - withOpenCred.length} 篇笔记缺少打开凭证（xsec_token），将跳过其评论。`
+    )
+  }
+
   for (const content of contents) {
     context.assertCanContinue()
+    const canOpenComments =
+      content.platform !== 'xiaohongshu' ||
+      Boolean(content.xsecToken?.trim()) ||
+      /xsec_token=/.test(content.url || '')
+    if (!canOpenComments) {
+      context.emitLog(
+        'warn',
+        `内容 ${content.contentId} 缺少打开凭证，已跳过评论（不是「评论最多排序」失效）。`
+      )
+      await analyzeNote(context, content)
+      continue
+    }
+
     const commentAttempt = await attemptNetworkAction(
       context,
       `读取内容 ${content.contentId} 的评论`,
-      () => adapter.listComments(content, commentLimit)
+      () =>
+        adapter.listComments(content, commentLimit, {
+          commentSort: context.task.commentSort ?? 'default'
+        })
     )
     throwWhenFailureThresholdReached(commentAttempt)
     if (commentAttempt.ok) {
-      context.emitLog(
-        'info',
-        `内容 ${content.contentId} 读取到 ${commentAttempt.value.length} 条评论。`
-      )
+      if (commentAttempt.value.length === 0) {
+        context.emitLog(
+          'warn',
+          `内容 ${content.contentId} 未读到评论（页面未返回评论数据，将继续下一篇）。`
+        )
+      } else {
+        context.emitLog(
+          'info',
+          `内容 ${content.contentId} 读取到 ${commentAttempt.value.length} 条评论。`
+        )
+      }
       await analyzeComments(context, content, commentAttempt.value)
     }
     await analyzeNote(context, content)

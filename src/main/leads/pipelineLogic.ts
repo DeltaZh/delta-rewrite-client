@@ -14,6 +14,16 @@ export function normalizeRequestInterval(intervalMs: number): number {
   )
 }
 
+/** 采集动作间隔：在 3～10 秒内均匀随机，降低固定节拍特征。 */
+export function nextHumanRequestIntervalMs(
+  random: () => number = Math.random
+): number {
+  const min = LEAD_LIMITS.minRequestIntervalMs
+  const max = LEAD_LIMITS.humanRequestIntervalMaxMs
+  const span = Math.max(0, max - min)
+  return min + Math.floor(random() * (span + 1))
+}
+
 export function nextConsecutiveFailureCount(current: number, succeeded: boolean): number {
   return succeeded ? 0 : current + 1
 }
