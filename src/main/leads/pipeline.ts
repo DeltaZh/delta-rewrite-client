@@ -24,6 +24,7 @@ import {
 import {
   buildNoteText,
   commentKey,
+  contentKey,
   createCommentLead,
   createNoteLead
 } from './pipelineRecords'
@@ -32,6 +33,12 @@ import {
   listPending,
   removePending
 } from './pendingAnalysisStore'
+import {
+  listProcessedCommentKeys,
+  listProcessedNoteKeys,
+  markCommentProcessed,
+  markNoteProcessed
+} from './processedKeysStore'
 
 export type CrawlLogHandler = (line: CrawlRunLogLine) => void
 
@@ -102,6 +109,24 @@ function initialSeenCommentKeys(): Set<string> {
       keys.push(commentKey(pending.comment))
     }
   }
+  for (const key of Array.from(listProcessedCommentKeys())) {
+    keys.push(key)
+  }
+  return new Set(keys)
+}
+
+function initialSeenNoteKeys(): Set<string> {
+  const keys = listLeads()
+    .filter((lead) => lead.sourceType === 'note')
+    .map((lead) => `${lead.platform}:${lead.contentId}`)
+  for (const pending of listPending()) {
+    if (pending.kind === 'note') {
+      keys.push(contentKey(pending.content))
+    }
+  }
+  for (const key of Array.from(listProcessedNoteKeys())) {
+    keys.push(key)
+  }
   return new Set(keys)
 }
 
@@ -170,6 +195,7 @@ async function runLockedCrawlTask(
     const branchErrors: string[] = []
     let completedBranches = 0
     const seenCommentKeys = initialSeenCommentKeys()
+    const seenNoteKeys = initialSeenNoteKeys()
     for (const platform of selectTaskPlatforms(task.platform)) {
       assertCanContinue()
       const hasPlatformInput =
@@ -188,6 +214,7 @@ async function runLockedCrawlTask(
           urls: usableUrls,
           intervalMs,
           seenCommentKeys,
+          seenNoteKeys,
           emitLog: (level, message) => emitLog(onLog, level, message),
           assertCanContinue,
           waitAfterAction: () => sleepWithControl(intervalMs)
@@ -327,6 +354,7 @@ export async function retryPendingAnalysis(
               createCommentLead(item.taskId, item.content, item.comment, result)
             )
           }
+          markCommentProcessed(item.comment.platform, item.comment.commentId)
         } else if (item.kind === 'note') {
           const text = buildNoteText(item.content)
           if (!text) throw new Error('内容缺少可分析的标题与摘要。')
@@ -343,6 +371,7 @@ export async function retryPendingAnalysis(
             const lead = createNoteLead(item.taskId, item.content, result)
             if (lead) upsertLead(lead)
           }
+          markNoteProcessed(item.content.platform, item.content.contentId)
         } else {
           throw new Error('待分析记录缺少评论内容。')
         }

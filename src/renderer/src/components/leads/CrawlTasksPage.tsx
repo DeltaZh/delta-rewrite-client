@@ -87,18 +87,20 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
     xiaohongshu: false
   })
   const [logs, setLogs] = useState<Array<CrawlRunLogLine & { taskId: string }>>([])
+  const [pendingAnalysisCount, setPendingAnalysisCount] = useState(0)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   const refresh = useCallback(async () => {
-    const [nextTasks, nextPipeline, config, douyin, xiaohongshu] = await Promise.all([
+    const [nextTasks, nextPipeline, config, douyin, xiaohongshu, pendingCount] = await Promise.all([
       window.api.listCrawlTasks(),
       window.api.getPipelineState(),
       window.api.getConfig(),
       window.api.loginStatus('douyin'),
-      window.api.loginStatus('xiaohongshu')
+      window.api.loginStatus('xiaohongshu'),
+      window.api.getPendingAnalysisCount()
     ])
     setTasks(nextTasks)
     setPipeline(nextPipeline)
@@ -107,6 +109,7 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
       douyin: douyin.loggedIn,
       xiaohongshu: xiaohongshu.loggedIn
     })
+    setPendingAnalysisCount(pendingCount)
     return { nextTasks, settings: config.leadSettings }
   }, [])
 
@@ -285,6 +288,20 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
     }
   }
 
+  async function retryPending(): Promise<void> {
+    setError('')
+    setMessage('')
+    setLogs((previous) => previous.filter((line) => line.taskId !== 'pending'))
+    try {
+      await window.api.retryPendingAnalysis()
+      setMessage('待分析记录已重试，请在下方查看处理结果。')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      await refresh()
+    }
+  }
+
   async function removeSelected(): Promise<void> {
     if (!selectedTask || pipeline.runningTaskId === selectedTask.id) return
     if (!window.confirm(`确定删除任务「${taskTitle(selectedTask)}」吗？`)) return
@@ -302,7 +319,7 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   }
 
   const visibleLogs = logs.filter(
-    (line) => line.taskId === (pipeline.runningTaskId ?? selectedId)
+    (line) => line.taskId === 'pending' || line.taskId === (pipeline.runningTaskId ?? selectedId)
   )
 
   return (
@@ -505,6 +522,14 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
               onClick={() => void stopRunning()}
             >
               停止
+            </button>
+            <button
+              className="ghost"
+              type="button"
+              disabled={pipeline.busy || pendingAnalysisCount === 0}
+              onClick={() => void retryPending()}
+            >
+              重试待分析（{pendingAnalysisCount}）
             </button>
           </div>
 

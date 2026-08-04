@@ -14,6 +14,7 @@ import {
   retryPendingAnalysis,
   stopCrawlTask
 } from './pipeline'
+import { listPending } from './pendingAnalysisStore'
 
 function sendCrawlLog(
   getMainWindow: () => BrowserWindow | null,
@@ -60,6 +61,8 @@ export function registerLeadIpc(getMainWindow: () => BrowserWindow | null): void
     if (!lead) throw new Error('线索不存在。')
     return lead
   })
+
+  ipcMain.handle(IpcChannels.leadPendingCount, () => listPending().length)
 
   ipcMain.handle(IpcChannels.leadPendingRetry, async () => {
     await retryPendingAnalysis((line) => sendCrawlLog(getMainWindow, 'pending', line))

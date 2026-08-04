@@ -25,6 +25,7 @@ import {
   createNoteLead
 } from './pipelineRecords'
 import { enqueuePending } from './pendingAnalysisStore'
+import { markCommentProcessed, markNoteProcessed } from './processedKeysStore'
 
 type LogEmitter = (level: CrawlRunLogLine['level'], message: string) => void
 
@@ -34,6 +35,7 @@ export interface PlatformRunOptions {
   urls: { platform: Platform; url: string }[]
   intervalMs: number
   seenCommentKeys: Set<string>
+  seenNoteKeys: Set<string>
   emitLog: LogEmitter
   assertCanContinue: () => void
   waitAfterAction: () => Promise<void>
@@ -204,11 +206,16 @@ async function analyzeComments(
     }
 
     attempt.value.forEach((result, index) => {
+      const comment = batch[index]
+      if (!comment) return
       if (result.intentScore < context.task.minIntentScore) return
       upsertLead(
-        createCommentLead(context.task.id, content, batch[index], result)
+        createCommentLead(context.task.id, content, comment, result)
       )
     })
+    for (const comment of batch.slice(0, attempt.value.length)) {
+      markCommentProcessed(comment.platform, comment.commentId)
+    }
   }
 }
 
@@ -216,6 +223,9 @@ async function analyzeNote(
   context: PlatformRunContext,
   content: ContentCandidate
 ): Promise<void> {
+  const key = contentKey(content)
+  if (context.seenNoteKeys.has(key)) return
+
   const text = buildNoteText(content)
   if (!text) {
     context.emitLog(
@@ -247,16 +257,19 @@ async function analyzeNote(
   }
 
   const result = attempt.value
-  if (!result.isStrongNoteIntent || result.intentScore < context.task.minIntentScore) return
-  const lead = createNoteLead(context.task.id, content, result)
-  if (lead) {
-    upsertLead(lead)
-  } else {
-    context.emitLog(
-      'warn',
-      `内容 ${content.contentId} 缺少作者信息，无法作为正文线索入库。`
-    )
+  if (result.isStrongNoteIntent && result.intentScore >= context.task.minIntentScore) {
+    const lead = createNoteLead(context.task.id, content, result)
+    if (lead) {
+      upsertLead(lead)
+    } else {
+      context.emitLog(
+        'warn',
+        `内容 ${content.contentId} 缺少作者信息，无法作为正文线索入库。`
+      )
+    }
   }
+  markNoteProcessed(content.platform, content.contentId)
+  context.seenNoteKeys.add(key)
 }
 
 export async function runPlatform(options: PlatformRunOptions): Promise<string[]> {

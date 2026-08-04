@@ -127,9 +127,6 @@ export const xiaohongshuAdapter: PlatformLeadAdapter = {
             .filter((item): item is RawComment => item !== null)
         )
         const result = limitItems(uniqueBy(comments, (comment) => comment.commentId), limit)
-        if (result.length === 0) {
-          throw new Error('暂时无法读取评论，请确认已登录或稍后重试。')
-        }
         return result
       },
       '暂时无法读取评论，请确认已登录或稍后重试。'

@@ -40,6 +40,7 @@ export const IpcChannels = {
   leadList: 'lead:list',
   leadStatus: 'lead:status',
   leadLog: 'lead:log',
+  leadPendingCount: 'lead:pending:count',
   leadPendingRetry: 'lead:pendingRetry',
   leadOpenExternal: 'lead:openExternal'
 } as const

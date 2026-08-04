@@ -88,9 +88,10 @@ describe('isCrawlTaskDue', () => {
     expect(isCrawlTaskDue(createTask(), now)).toBe(true)
   })
 
-  it('忽略未开启、运行中或尚未到期的任务', () => {
+  it('忽略未开启、运行中、暂停或尚未到期的任务', () => {
     expect(isCrawlTaskDue(createTask({ scheduleEnabled: false }), now)).toBe(false)
     expect(isCrawlTaskDue(createTask({ status: 'running' }), now)).toBe(false)
+    expect(isCrawlTaskDue(createTask({ status: 'paused' }), now)).toBe(false)
     expect(
       isCrawlTaskDue(
         createTask({ lastRunAt: '2026-08-04T01:45:01.000Z', scheduleIntervalMinutes: 15 }),

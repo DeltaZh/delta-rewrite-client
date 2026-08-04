@@ -171,6 +171,8 @@ const api = {
     ipcRenderer.invoke(IpcChannels.leadStatus, id, status),
   openExternal: (url: string): Promise<void> =>
     ipcRenderer.invoke(IpcChannels.leadOpenExternal, url),
+  getPendingAnalysisCount: (): Promise<number> =>
+    ipcRenderer.invoke(IpcChannels.leadPendingCount),
   retryPendingAnalysis: (): Promise<void> =>
     ipcRenderer.invoke(IpcChannels.leadPendingRetry),
   onCrawlLog: (

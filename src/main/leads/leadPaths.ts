@@ -16,3 +16,7 @@ export function leadsFile(): string {
 export function pendingFile(): string {
   return path.join(leadsDir(), 'pending-analysis.json')
 }
+
+export function processedKeysFile(): string {
+  return path.join(leadsDir(), 'processed-keys.json')
+}

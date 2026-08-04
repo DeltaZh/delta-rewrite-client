@@ -43,10 +43,14 @@ export function getLead(id: string): Lead | null {
 
 export function upsertLead(lead: Lead): Lead {
   const all = readJsonArray<Lead>(leadsFile())
-  const next = applyUpsertLead(all, lead)
+  const nextLead: Lead = {
+    ...lead,
+    updatedAt: new Date().toISOString()
+  }
+  const next = applyUpsertLead(all, nextLead)
   writeJsonArray(leadsFile(), next)
-  const key = leadUserKey(lead.platform, lead.userId)
-  return next.find((item) => leadUserKey(item.platform, item.userId) === key) ?? lead
+  const key = leadUserKey(nextLead.platform, nextLead.userId)
+  return next.find((item) => leadUserKey(item.platform, item.userId) === key) ?? nextLead
 }
 
 export function updateLeadStatus(id: string, status: LeadStatus): Lead | null {
