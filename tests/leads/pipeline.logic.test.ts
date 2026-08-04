@@ -3,9 +3,11 @@ import type { CrawlTask } from '../../src/shared/leads'
 import {
   CONTINUOUS_FAILURE_THRESHOLD,
   isContinuousFailureThresholdReached,
+  isPipelineBusy,
   nextConsecutiveFailureCount,
   normalizeRequestInterval,
-  selectTaskPlatforms
+  selectTaskPlatforms,
+  shouldPauseTaskOnContinuousNetworkFailure
 } from '../../src/main/leads/pipelineLogic'
 import { buildNoteText } from '../../src/main/leads/pipelineRecords'
 import { isCrawlTaskDue } from '../../src/main/leads/schedulerLogic'
@@ -45,6 +47,24 @@ describe('pipelineLogic', () => {
     expect(nextConsecutiveFailureCount(2, false)).toBe(3)
     expect(isContinuousFailureThresholdReached(CONTINUOUS_FAILURE_THRESHOLD - 1)).toBe(false)
     expect(isContinuousFailureThresholdReached(CONTINUOUS_FAILURE_THRESHOLD)).toBe(true)
+  })
+
+  it('both 连续网络失败不暂停整任务，单平台才暂停', () => {
+    expect(shouldPauseTaskOnContinuousNetworkFailure('both')).toBe(false)
+    expect(shouldPauseTaskOnContinuousNetworkFailure('douyin')).toBe(true)
+    expect(shouldPauseTaskOnContinuousNetworkFailure('xiaohongshu')).toBe(true)
+  })
+
+  it('pending 重试占用时流水线视为忙碌', () => {
+    expect(
+      isPipelineBusy({ runningTaskId: null, pendingRetryRunning: true })
+    ).toBe(true)
+    expect(
+      isPipelineBusy({ runningTaskId: 'task-1', pendingRetryRunning: false })
+    ).toBe(true)
+    expect(
+      isPipelineBusy({ runningTaskId: null, pendingRetryRunning: false })
+    ).toBe(false)
   })
 
   it('笔记判定文本同时包含标题与摘要', () => {

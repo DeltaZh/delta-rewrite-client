@@ -88,7 +88,7 @@ async function attemptNetworkAction<T>(
 function throwWhenFailureThresholdReached<T>(attempt: NetworkAttempt<T>): void {
   if (!attempt.ok && attempt.thresholdReached) {
     throw new ContinuousNetworkFailureError(
-      '连续多次请求失败，任务已自动暂停，请检查登录状态或网络后重试。'
+      '连续多次请求失败，请检查登录状态或网络后重试。'
     )
   }
 }

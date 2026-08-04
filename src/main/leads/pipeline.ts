@@ -11,7 +11,12 @@ import { checkLoginStatus } from '../loginWindow'
 import { getCrawlTask, saveCrawlTask } from './crawlTaskStore'
 import { judgeComments, judgeNote } from './judge'
 import { listLeads, upsertLead } from './leadStore'
-import { normalizeRequestInterval, selectTaskPlatforms } from './pipelineLogic'
+import {
+  isPipelineBusy,
+  normalizeRequestInterval,
+  selectTaskPlatforms,
+  shouldPauseTaskOnContinuousNetworkFailure
+} from './pipelineLogic'
 import {
   ContinuousNetworkFailureError,
   runPlatform
@@ -33,6 +38,8 @@ export type CrawlLogHandler = (line: CrawlRunLogLine) => void
 export interface PipelineState {
   runningTaskId: string | null
   status: CrawlTaskStatus
+  /** 采集任务或 pending 重试任一占用时为 true，供调度器互斥 */
+  busy: boolean
 }
 
 type ControlRequest = 'none' | 'pause' | 'stop'
@@ -115,7 +122,7 @@ export async function startCrawlTask(
   taskId: string,
   onLog?: CrawlLogHandler
 ): Promise<void> {
-  if (runningTaskId || pendingRetryRunning) {
+  if (isPipelineBusy({ runningTaskId, pendingRetryRunning })) {
     throw new Error('已有采集任务在运行。')
   }
 
@@ -183,7 +190,16 @@ export async function startCrawlTask(
       } catch (error) {
         if (error instanceof PipelineInterruptedError) throw error
         if (error instanceof ContinuousNetworkFailureError) {
-          throw new PipelineInterruptedError(error.message, 'paused')
+          if (shouldPauseTaskOnContinuousNetworkFailure(task.platform)) {
+            throw new PipelineInterruptedError(
+              '连续多次请求失败，任务已自动暂停，请检查登录状态或网络后重试。',
+              'paused'
+            )
+          }
+          const message = `${platform === 'douyin' ? '抖音' : '小红书'}连续请求失败，已跳过该平台，请检查登录状态或网络后重试。`
+          branchErrors.push(message)
+          emitLog(onLog, 'warn', message)
+          continue
         }
         const message = `${platform === 'douyin' ? '抖音' : '小红书'}采集失败：${errorMessage(error)}`
         branchErrors.push(message)
@@ -236,7 +252,11 @@ export function stopCrawlTask(): void {
 }
 
 export function getPipelineState(): PipelineState {
-  return { runningTaskId, status: pipelineStatus }
+  return {
+    runningTaskId,
+    status: pipelineStatus,
+    busy: isPipelineBusy({ runningTaskId, pendingRetryRunning })
+  }
 }
 
 function pendingMinScore(item: PendingAnalysisItem): number {
@@ -250,7 +270,7 @@ function pendingMinScore(item: PendingAnalysisItem): number {
 export async function retryPendingAnalysis(
   onLog?: CrawlLogHandler
 ): Promise<void> {
-  if (runningTaskId || pendingRetryRunning) {
+  if (isPipelineBusy({ runningTaskId, pendingRetryRunning })) {
     throw new Error('已有采集任务在运行。')
   }
   if (!(await hasApiKey())) {

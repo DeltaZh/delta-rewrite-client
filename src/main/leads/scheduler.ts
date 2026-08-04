@@ -24,7 +24,7 @@ function sendLog(
 async function scanDueTasks(
   getMainWindow: () => BrowserWindow | null
 ): Promise<void> {
-  if (scanRunning || getPipelineState().runningTaskId) return
+  if (scanRunning || getPipelineState().busy) return
   scanRunning = true
   try {
     const task = listCrawlTasks().find((item) => isCrawlTaskDue(item))

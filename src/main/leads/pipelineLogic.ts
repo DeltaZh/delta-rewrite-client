@@ -21,3 +21,21 @@ export function nextConsecutiveFailureCount(current: number, succeeded: boolean)
 export function isContinuousFailureThresholdReached(count: number): boolean {
   return count >= CONTINUOUS_FAILURE_THRESHOLD
 }
+
+/**
+ * 连续网络失败时是否应暂停整任务。
+ * both 任务只隔离失败平台分支，不中断另一平台。
+ */
+export function shouldPauseTaskOnContinuousNetworkFailure(
+  taskPlatform: CrawlPlatform
+): boolean {
+  return taskPlatform !== 'both'
+}
+
+/** 采集流水线或 pending 重试任一占用时，调度器与互斥入口视为忙碌。 */
+export function isPipelineBusy(state: {
+  runningTaskId: string | null
+  pendingRetryRunning: boolean
+}): boolean {
+  return Boolean(state.runningTaskId) || state.pendingRetryRunning
+}
