@@ -125,11 +125,47 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   }, [refresh])
 
   useEffect(() => {
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null
+    const schedulePipelineRefresh = (): void => {
+      if (refreshTimer) clearTimeout(refreshTimer)
+      refreshTimer = setTimeout(() => {
+        void window.api
+          .getPipelineState()
+          .then(setPipeline)
+          .catch(() => {
+            /* 日志刷新失败不打断采集展示 */
+          })
+        void window.api
+          .listCrawlTasks()
+          .then(setTasks)
+          .catch(() => {
+            /* 任务列表刷新失败不打断采集展示 */
+          })
+      }, 300)
+    }
+
     const off = window.api.onCrawlLog((line) => {
       setLogs((previous) => [...previous.slice(-299), line])
+      schedulePipelineRefresh()
     })
-    return off
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer)
+      off()
+    }
   }, [])
+
+  const hasScheduledTask = tasks.some((task) => task.scheduleEnabled)
+
+  useEffect(() => {
+    if (!pipeline.busy && !hasScheduledTask) return
+
+    const timer = setInterval(() => {
+      void refresh().catch(() => {
+        /* 轮询失败下次再试 */
+      })
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [hasScheduledTask, pipeline.busy, refresh])
 
   const selectedTask = useMemo(
     () => tasks.find((task) => task.id === selectedId),
@@ -143,6 +179,11 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   const startDisabled =
     loading || saving || pipeline.busy || !hasInput || invalidUrls.length > 0 ||
     missingLoginPlatforms.length > 0
+  const startButtonLabel = pipeline.busy
+    ? pipeline.runningTaskId === selectedId
+      ? '正在采集…'
+      : '其他任务正在采集'
+    : '开始采集'
 
   function updateForm<K extends keyof CrawlTaskFormValues>(
     key: K,
@@ -203,12 +244,15 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   async function startCurrent(): Promise<void> {
     const task = await saveCurrent()
     if (!task) return
-    setMessage('采集已开始，可在下方查看进度。')
+    setError('')
+    setMessage('')
     setLogs((previous) => previous.filter((line) => line.taskId !== task.id))
-    setPipeline({ runningTaskId: task.id, status: 'running', busy: true })
     try {
       await window.api.startCrawlTask(task.id)
+      setMessage('采集已开始，可在下方查看进度。')
+      setPipeline({ runningTaskId: task.id, status: 'running', busy: true })
     } catch (reason) {
+      setMessage('')
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
       await refresh()
@@ -216,15 +260,29 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
   }
 
   async function pauseRunning(): Promise<void> {
-    await window.api.pauseCrawlTask()
-    setPipeline((current) => ({ ...current, status: 'paused' }))
-    setMessage('已请求暂停，当前步骤结束后会停下。')
+    setError('')
+    try {
+      await window.api.pauseCrawlTask()
+      setMessage('已请求暂停，当前步骤结束后会停下。')
+    } catch (reason) {
+      setMessage('')
+      setError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      await refresh()
+    }
   }
 
   async function stopRunning(): Promise<void> {
-    await window.api.stopCrawlTask()
-    setPipeline((current) => ({ ...current, status: 'idle' }))
-    setMessage('已请求停止，当前步骤结束后会停下。')
+    setError('')
+    try {
+      await window.api.stopCrawlTask()
+      setMessage('已请求停止，当前步骤结束后会停下。')
+    } catch (reason) {
+      setMessage('')
+      setError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      await refresh()
+    }
   }
 
   async function removeSelected(): Promise<void> {
@@ -376,6 +434,7 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
                 value={form.minIntentScore}
                 onChange={(event) => updateForm('minIntentScore', event.target.value)}
               />
+              <span className="field-hint">只保留达到该分数的潜在线索，分数越高越严格。</span>
             </label>
           </div>
 
@@ -429,7 +488,7 @@ export function CrawlTasksPage(props: { onOpenLogin?: () => void }): JSX.Element
               disabled={startDisabled}
               onClick={() => void startCurrent()}
             >
-              {pipeline.busy ? '其他任务正在采集' : '开始采集'}
+              {startButtonLabel}
             </button>
             <button
               className="ghost"

@@ -8,10 +8,10 @@ import {
 } from './crawlTaskStore'
 import { listLeads, updateLeadStatus, type LeadListFilter } from './leadStore'
 import {
+  beginCrawlTask,
   getPipelineState,
   pauseCrawlTask,
   retryPendingAnalysis,
-  startCrawlTask,
   stopCrawlTask
 } from './pipeline'
 
@@ -35,8 +35,12 @@ export function registerLeadIpc(getMainWindow: () => BrowserWindow | null): void
     return true
   })
 
-  ipcMain.handle(IpcChannels.leadCrawlStart, async (_e, id: string) => {
-    await startCrawlTask(id, (line) => sendCrawlLog(getMainWindow, id, line))
+  ipcMain.handle(IpcChannels.leadCrawlStart, (_e, id: string) => {
+    // 同步占用流水线；忙/校验失败立即抛给 invoke 调用方。采集本体异步跑，不阻塞渲染进程。
+    const run = beginCrawlTask(id, (line) => sendCrawlLog(getMainWindow, id, line))
+    void run.catch(() => {
+      // 失败已通过 onLog 推送；此处仅避免未处理的 Promise rejection
+    })
   })
 
   ipcMain.handle(IpcChannels.leadCrawlPause, () => {

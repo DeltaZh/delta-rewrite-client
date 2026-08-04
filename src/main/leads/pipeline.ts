@@ -118,10 +118,11 @@ function saveTaskResult(
   })
 }
 
-export async function startCrawlTask(
+/** 同步校验并占用流水线；忙/任务无效时立即抛错（不 await）。 */
+function assertAndLockCrawlTask(
   taskId: string,
   onLog?: CrawlLogHandler
-): Promise<void> {
+): CrawlTask {
   if (isPipelineBusy({ runningTaskId, pendingRetryRunning })) {
     throw new Error('已有采集任务在运行。')
   }
@@ -137,7 +138,13 @@ export async function startCrawlTask(
   controlRequest = 'none'
   saveCrawlTask({ ...task, status: 'running', lastError: undefined })
   emitLog(onLog, 'info', '采集任务已开始。')
+  return task
+}
 
+async function runLockedCrawlTask(
+  task: CrawlTask,
+  onLog?: CrawlLogHandler
+): Promise<void> {
   try {
     if (!(await hasApiKey())) {
       throw new Error('请先在设置中填写百炼 API Key。')
@@ -233,6 +240,26 @@ export async function startCrawlTask(
     runningTaskId = null
     controlRequest = 'none'
   }
+}
+
+/**
+ * 同步占用流水线后返回运行 Promise（不等待采集结束）。
+ * 忙/校验失败时同步抛错，供 IPC 快速返回给渲染进程。
+ */
+export function beginCrawlTask(
+  taskId: string,
+  onLog?: CrawlLogHandler
+): Promise<void> {
+  const task = assertAndLockCrawlTask(taskId, onLog)
+  return runLockedCrawlTask(task, onLog)
+}
+
+/** 占用流水线并等待整次采集结束（调度器等需要串行等待的场景）。 */
+export async function startCrawlTask(
+  taskId: string,
+  onLog?: CrawlLogHandler
+): Promise<void> {
+  await beginCrawlTask(taskId, onLog)
 }
 
 export function pauseCrawlTask(): void {
