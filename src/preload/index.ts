@@ -130,20 +130,22 @@ const api = {
   onRewritePhase: (
     cb: (payload: {
       taskId: string
-      phase: 'text' | 'images' | 'done'
+      phase: 'understanding' | 'text' | 'images' | 'done'
       message: string
       percent: number
       taskPersisted?: boolean
+      brief?: import('../shared/contentBrief').ContentBrief
     }) => void
   ): (() => void) => {
     const listener = (
       _: IpcRendererEvent,
       payload: {
         taskId: string
-        phase: 'text' | 'images' | 'done'
+        phase: 'understanding' | 'text' | 'images' | 'done'
         message: string
         percent: number
         taskPersisted?: boolean
+        brief?: import('../shared/contentBrief').ContentBrief
       }
     ) => cb(payload)
     ipcRenderer.on(IpcChannels.rewritePhase, listener)

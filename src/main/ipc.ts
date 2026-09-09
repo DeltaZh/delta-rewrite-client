@@ -23,6 +23,7 @@ import { downloadImages } from './parse/downloadImages'
 import { withDataUrl, withDataUrls } from './parse/toDataUrl'
 import { chatCompletion, rewriteText } from './dashscope/textClient'
 import { generateImages } from './dashscope/imageClient'
+import { understandContent } from './dashscope/understandClient'
 import { deleteTask, getTask, listTasks, saveTask, taskAssetsDir } from './taskStore'
 import { exportTask } from './exportTask'
 import { getPartition } from './loginWindow'
@@ -163,19 +164,34 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
       const tempRules = payload.tempRules
 
       const sendPhase = (
-        phase: 'text' | 'images' | 'done',
+        phase: 'understanding' | 'text' | 'images' | 'done',
         message: string,
-        percent: number
+        percent: number,
+        extra?: { brief?: unknown; taskPersisted?: boolean }
       ): void => {
         win?.webContents.send(IpcChannels.rewritePhase, {
           taskId,
           phase,
           message,
-          percent
+          percent,
+          ...extra
         })
       }
 
-      sendPhase('text', '正在生成文案…', 5)
+      sendPhase('understanding', '正在理解图文…', 2)
+      const brief = await understandContent({
+        model: config.understandModel || 'qwen-vl-plus',
+        sourceContent: payload.sourceContent,
+        referenceImages: payload.referenceImages
+      })
+      sendPhase(
+        'understanding',
+        brief.degraded ? '理解未完成，已用通用策略' : '图文理解完成',
+        8,
+        { brief }
+      )
+
+      sendPhase('text', '正在生成文案…', 10)
 
       const textResult = await rewriteText({
         model: config.textModel,
@@ -184,6 +200,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         sourceContent: payload.sourceContent,
         promptPack: config.promptPack,
         tempRules,
+        brief,
         onChunk: (chunk) => {
           win?.webContents.send(IpcChannels.rewriteStreamChunk, { taskId, chunk })
         }
@@ -230,7 +247,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         phase: 'images',
         message: '文案已完成，开始生图…',
         percent: 15,
-        taskPersisted: true
+        taskPersisted: true,
+        brief
       })
 
       try {
@@ -242,6 +260,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
           referenceImages: payload.referenceImages,
           promptPack: config.promptPack,
           tempRules,
+          brief,
           outputDir: outDir,
           onProgress: (info) => {
             const base = 15
@@ -398,6 +417,11 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
       if (!task) throw new Error('任务不存在')
       const config = readConfig()
       const outDir = path.join(taskAssetsDir(task.id), 'generated')
+      const brief = await understandContent({
+        model: config.understandModel || 'qwen-vl-plus',
+        sourceContent: task.sourceContent,
+        referenceImages: task.referenceImages
+      })
       const images = await generateImages({
         model: config.imageModel,
         mode: task.imageMode,
@@ -405,6 +429,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         prompt: task.resultText || task.sourceContent,
         referenceImages: task.referenceImages,
         promptPack: config.promptPack,
+        brief,
         outputDir: outDir
       })
       const next = [...task.resultImages]

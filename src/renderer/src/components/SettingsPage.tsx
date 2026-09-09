@@ -36,6 +36,9 @@ export function SettingsPage(props: {
   const [message, setMessage] = useState('')
   const [textModel, setTextModel] = useState(props.config.textModel)
   const [imageModel, setImageModel] = useState(props.config.imageModel)
+  const [understandModel, setUnderstandModel] = useState(
+    props.config.understandModel || 'qwen-vl-plus'
+  )
 
   const leadSettings = props.config.leadSettings
   const [businessRules, setBusinessRules] = useState(leadSettings.businessRules)
@@ -69,7 +72,8 @@ export function SettingsPage(props: {
   useEffect(() => {
     setTextModel(props.config.textModel)
     setImageModel(props.config.imageModel)
-  }, [props.config.textModel, props.config.imageModel])
+    setUnderstandModel(props.config.understandModel || 'qwen-vl-plus')
+  }, [props.config.textModel, props.config.imageModel, props.config.understandModel])
 
   useEffect(() => {
     setBusinessRules(leadSettings.businessRules)
@@ -191,11 +195,22 @@ export function SettingsPage(props: {
             <span>生图模型</span>
             <input value={imageModel} onChange={(e) => setImageModel(e.target.value)} />
           </div>
+          <div className="field">
+            <span>图文理解模型</span>
+            <input
+              value={understandModel}
+              onChange={(e) => setUnderstandModel(e.target.value)}
+              placeholder="qwen-vl-plus"
+            />
+          </div>
         </div>
+        <p className="muted" style={{ marginTop: 8 }}>
+          仿写前会先用理解模型看原文和参考图，再决定怎么写文案、怎么生图。
+        </p>
         <button
           className="primary"
           onClick={async () => {
-            await props.onSaveConfig({ textModel, imageModel })
+            await props.onSaveConfig({ textModel, imageModel, understandModel })
             setMessage('模型设置已保存')
           }}
         >

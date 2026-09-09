@@ -99,6 +99,7 @@ export interface AppPreferencesSnapshot {
   theme: AppConfig['theme']
   textModel: string
   imageModel: string
+  understandModel?: string
   imageCountDefault: number
   imageModeDefault: AppConfig['imageModeDefault']
   textModeDefault: AppConfig['textModeDefault']
@@ -160,6 +161,7 @@ export function extractSections(
       theme: config.theme,
       textModel: config.textModel,
       imageModel: config.imageModel,
+      understandModel: config.understandModel,
       imageCountDefault: config.imageCountDefault,
       imageModeDefault: config.imageModeDefault,
       textModeDefault: config.textModeDefault

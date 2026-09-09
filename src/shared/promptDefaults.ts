@@ -127,6 +127,7 @@ export const DEFAULT_PROMPTS: Record<PromptKey, PromptItem[]> = {
     [
       '你是中文内容编辑。',
       '请在保留原信息点与事实的前提下润色表达，避免空话。',
+      '若提供了「图文理解」摘要，按其中的文案策略调整语气与侧重点，不要与策略明显冲突。',
       '只输出成稿正文，不要解释。'
     ],
     'def-polish'
@@ -135,6 +136,7 @@ export const DEFAULT_PROMPTS: Record<PromptKey, PromptItem[]> = {
     [
       '你是中文社媒文案仿写助手。',
       '请基于原文信息重新组织表达，避免逐句照抄独特金句，形成可发布的新文案。',
+      '若提供了「图文理解」摘要，按其中的文案策略与图文关系组织成稿，不要与策略明显冲突。',
       '只输出成稿正文，不要解释。'
     ],
     'def-rewrite'
@@ -142,10 +144,10 @@ export const DEFAULT_PROMPTS: Record<PromptKey, PromptItem[]> = {
   imageI2i: linesToItems(
     [
       '你是在做「写实照片重拍」，不是滤镜调色，也不是卡通化。',
-      '必须保留参考图中主体的身份特征（物种、花色、关键斑纹/脸型），看起来仍是同一只动物/同一主体。',
-      '必须输出真实摄影风格：自然光线、真实毛发/皮肤纹理、相机景深，禁止卡通、动漫、插画。',
-      '必须做出肉眼可辨的新画面：至少改变机位或姿态或背景三者中的两项；禁止只改曝光、对比度、饱和度。',
-      '解剖必须正确：猫/狗等四足动物只能有四条腿、一条尾巴，禁止多余肢体。',
+      '画面主体与场景必须以参考图实际出现的内容为准，并遵守本次「图文理解」给出的生图策略。',
+      '必须保留参考图中关键主体的可辨识特征，看起来仍是同一拍摄对象/同一类场景。',
+      '必须输出真实摄影风格：现场或自然光线、真实材质纹理、相机景深，禁止卡通、动漫、插画。',
+      '必须做出肉眼可辨的新画面：至少改变机位、构图重心或前景/背景三者中的两项；禁止只改曝光、对比度、饱和度。',
       '不要添加字幕、水印、logo、边框。'
     ],
     'def-i2i'
@@ -153,9 +155,9 @@ export const DEFAULT_PROMPTS: Record<PromptKey, PromptItem[]> = {
   imageT2i: linesToItems(
     [
       '生成一张写实摄影风格的社交媒体配图。',
-      '真实相机照片质感，自然光，禁止卡通/动漫/插画。',
-      '主体解剖正确，动物须四肢齐全且数量正确，禁止畸形。',
-      '画面干净，无文字水印。'
+      '真实相机照片质感，自然光或合理现场光，禁止卡通/动漫/插画。',
+      '主体与场景遵守本次「图文理解」的生图策略与文案主题，不要擅自换成无关主体。',
+      '主体结构正确，禁止畸形；画面干净，无文字水印。'
     ],
     'def-t2i'
   ),
@@ -171,17 +173,14 @@ export const DEFAULT_PROMPTS: Record<PromptKey, PromptItem[]> = {
       '模糊',
       '畸形',
       '肢体异常',
-      '多余的腿',
-      '六条腿',
-      '多只脚',
-      '多余的尾巴',
-      '多余的耳朵',
+      '多余肢体',
       '解剖错误',
       '扭曲的身体',
       '重复肢体',
       '文字水印',
       'logo',
-      '字幕'
+      '字幕',
+      '无视参考图与理解策略'
     ],
     'def-neg'
   )
@@ -208,8 +207,9 @@ export const DEFAULT_PROMPT_RULES: PromptRule[] = [
   {
     id: 'builtin-i2i-keep-identity',
     scope: 'image_i2i',
-    title: '保持主体一致',
-    content: '主体身份特征必须与参考图一致，不能换成另一只动物或另一个人。',
+    title: '保持主体与场景一致',
+    content:
+      '严格跟随参考图实际主体与场景，并遵守本次图文理解中的生图策略；不要把参考图里没有的主体硬加进画面。',
     enabled: true,
     builtin: true
   },
@@ -272,9 +272,49 @@ export function mergePromptPack(partial?: Partial<PromptPack> | null): PromptPac
     }
   }
 
+  // 旧版：宠物写真假设，或「禁猫狗/工厂硬规则」——一律换回原则化默认（跟图文理解走）
+  const imageJoined = [
+    ...prompts.imageI2i,
+    ...prompts.imageT2i,
+    ...prompts.imageNegative
+  ]
+    .map((i) => i.text)
+    .join('\n')
+  const needsImagePromptUpgrade =
+    /同一只动物|毛发\/皮肤|猫\/狗等四足|突出面部与毛发|禁止把工厂或产品图改成宠物写真/.test(
+      imageJoined
+    ) ||
+    /严禁添加任何宠物或动物|严禁在成图中添加猫、狗|禁止无故生成猫狗|宠物趴在设备上/.test(
+      imageJoined
+    ) ||
+    (/写实照片重拍/.test(imageJoined) && !/图文理解/.test(imageJoined))
+  if (needsImagePromptUpgrade) {
+    prompts.imageI2i = defaults.prompts.imageI2i.map((i) => ({ ...i }))
+    prompts.imageT2i = defaults.prompts.imageT2i.map((i) => ({ ...i }))
+    prompts.imageNegative = defaults.prompts.imageNegative.map((i) => ({ ...i }))
+  }
+
+  const textJoined = [...prompts.textPolish, ...prompts.textRewrite].map((i) => i.text).join('\n')
+  if (!/图文理解/.test(textJoined)) {
+    prompts.textPolish = defaults.prompts.textPolish.map((i) => ({ ...i }))
+    prompts.textRewrite = defaults.prompts.textRewrite.map((i) => ({ ...i }))
+  }
+
+  let rules = Array.isArray(partial.rules) ? partial.rules : defaults.rules
+  rules = rules.map((rule) => {
+    if (
+      rule.id === 'builtin-i2i-keep-identity' ||
+      /另一只动物|换成另一只动物/.test(rule.content)
+    ) {
+      const fresh = defaults.rules.find((r) => r.id === 'builtin-i2i-keep-identity')
+      return fresh ? { ...fresh, enabled: rule.enabled !== false } : rule
+    }
+    return rule
+  })
+
   return {
     prompts,
-    rules: Array.isArray(partial.rules) ? partial.rules : defaults.rules
+    rules
   }
 }
 

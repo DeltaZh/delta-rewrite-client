@@ -4,20 +4,21 @@ import { randomUUID } from 'crypto'
 import { getApiKey } from '../keyStore'
 import { ImageMode, ParsedImage, PromptPack, TempPromptRules } from '../../shared/types'
 import { withDataUrl } from '../parse/toDataUrl'
+import type { ContentBrief } from '../../shared/contentBrief'
 import { assembleImagePrompts } from '../../shared/promptAssemble'
 import { mapProviderError } from './errors'
 
 const ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
 
-/** 每张图换一种「明显不同但仍写实」的拍摄变化，避免只改曝光 */
+/** 每张图换一种「明显不同但仍写实」的拍摄变化；保持场景类型，不假定宠物主体 */
 const VARIATIONS = [
-  '换成略俯视的新机位，主体姿态与原图明显不同，背景换成简洁生活场景',
-  '换成平视特写，突出面部与毛发质感，景深更浅，背景虚化',
-  '换成侧面三分法构图，主体在画面一侧，环境光为自然窗光',
-  '换成稍远的中景，完整看到主体站姿/坐姿，地面与家具交代空间',
-  '换成逆光轮廓光效果，但仍保持真实照片质感，脸部需有补光细节',
-  '换成低角度仰拍，主体更有存在感，背景干净无杂乱物体'
+  '换成略俯视的新机位，主体在画面中的位置与原图明显不同，背景层次重新交代',
+  '换成平视中近景，突出主体材质与细节纹理，景深更浅，背景适度虚化',
+  '换成侧面三分法构图，主体偏画面一侧，光线改为自然侧光或现场环境光',
+  '换成稍远的中景，完整交代主体与周边空间关系，地面/台面/产线结构清晰',
+  '换成略仰或略俯的对角线构图，仍保持真实照片质感，主体边缘锐利',
+  '换成低角度或高角度之一，主体更有存在感，背景干净无杂乱杂物'
 ]
 
 function fileToDataUrl(filePath: string): string {
@@ -46,8 +47,9 @@ async function saveImageFromResponse(dataUrlOrUrl: string, dir: string): Promise
 
 function extractThemeHint(copy: string): string {
   const compact = copy.replace(/\s+/g, ' ').trim()
-  if (!compact) return '适合社交媒体的生活写真'
-  return compact.slice(0, 80)
+  if (!compact) return '适合社交媒体的写实配图'
+  // 多取一点卖点信息，但仍避免把长文塞进生图提示
+  return compact.slice(0, 120)
 }
 
 function pickReference(
@@ -70,6 +72,7 @@ export async function generateImages(options: {
   referenceImages: ParsedImage[]
   promptPack: PromptPack
   tempRules?: TempPromptRules
+  brief?: ContentBrief
   outputDir: string
   onProgress?: (info: {
     done: number
@@ -101,6 +104,7 @@ export async function generateImages(options: {
       reference: useRef,
       promptPack: options.promptPack,
       tempRules: options.tempRules,
+      brief: options.brief,
       outputDir: options.outputDir
     })
     results.push(image)
@@ -124,6 +128,7 @@ async function generateOne(options: {
   reference?: ParsedImage
   promptPack: PromptPack
   tempRules?: TempPromptRules
+  brief?: ContentBrief
   outputDir: string
 }): Promise<ParsedImage> {
   const apiKey = await getApiKey()
@@ -136,7 +141,8 @@ async function generateOne(options: {
     hasReference: hasRef,
     copyHint: extractThemeHint(options.copyPrompt),
     variation: VARIATIONS[options.variationIndex % VARIATIONS.length],
-    temp: options.tempRules
+    temp: options.tempRules,
+    brief: options.brief
   })
 
   const content: Array<Record<string, string>> = []

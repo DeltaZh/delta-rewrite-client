@@ -16,6 +16,8 @@ import {
   enabledRuleTexts
 } from '@shared/promptDefaults'
 import { RULE_HINTS, TEMP_RULE_PLACEHOLDERS } from '@shared/promptHints'
+import type { ContentBrief } from '@shared/contentBrief'
+import { formatBriefForDisplay } from '@shared/contentBrief'
 
 const emptyUsage = (): UsageTotals => ({
   promptTokens: 0,
@@ -61,7 +63,11 @@ export function Workbench(props: {
   const [messages, setMessages] = useState<TaskRecord['messages']>([])
   const [progressPercent, setProgressPercent] = useState(0)
   const [progressMessage, setProgressMessage] = useState('')
-  const [progressPhase, setProgressPhase] = useState<'idle' | 'text' | 'images' | 'done'>('idle')
+  const [progressPhase, setProgressPhase] = useState<
+    'idle' | 'understanding' | 'text' | 'images' | 'done'
+  >('idle')
+  const [contentBrief, setContentBrief] = useState<ContentBrief | null>(null)
+  const [briefOpen, setBriefOpen] = useState(true)
   const [mobileTab, setMobileTab] = useState<'edit' | 'result'>('edit')
   const [editTab, setEditTab] = useState<EditTab>('material')
   const [tempTab, setTempTab] = useState<TempTab>('text')
@@ -238,6 +244,10 @@ export function Workbench(props: {
       setProgressPhase(p.phase)
       setProgressPercent(p.percent)
       setProgressMessage(p.message)
+      if (p.brief) {
+        setContentBrief(p.brief)
+        setBriefOpen(true)
+      }
       if (p.taskPersisted) setTaskPersisted(true)
       if (p.taskId) setTaskId(p.taskId)
       if (p.phase === 'images' || p.phase === 'done') setMobileTab('result')
@@ -296,10 +306,11 @@ export function Workbench(props: {
     setError('')
     setResultText('')
     setResultImages([])
+    setContentBrief(null)
     setTaskPersisted(false)
-    setProgressPhase('text')
-    setProgressPercent(5)
-    setProgressMessage('正在生成文案…')
+    setProgressPhase('understanding')
+    setProgressPercent(2)
+    setProgressMessage('正在理解图文…')
     props.onSessionUsage(emptyUsage())
     try {
       const task = await window.api.startRewrite({
@@ -378,11 +389,13 @@ export function Workbench(props: {
     <div className="wb-footer">
       <button className="primary wb-footer__btn" disabled={!canStart} onClick={() => void start()}>
         {busy
-          ? progressPhase === 'text'
-            ? '生成文案中…'
-            : progressPhase === 'images'
-              ? '生图中…'
-              : '处理中…'
+          ? progressPhase === 'understanding'
+            ? '理解图文中…'
+            : progressPhase === 'text'
+              ? '生成文案中…'
+              : progressPhase === 'images'
+                ? '生图中…'
+                : '处理中…'
           : '开始仿写'}
       </button>
       {(busy || progressPhase === 'done') && progressMessage ? (
@@ -393,7 +406,11 @@ export function Workbench(props: {
           </div>
           <div className="progress-track">
             <div
-              className={`progress-fill ${busy && progressPhase === 'text' ? 'indeterminate' : ''}`}
+              className={`progress-fill ${
+                busy && (progressPhase === 'text' || progressPhase === 'understanding')
+                  ? 'indeterminate'
+                  : ''
+              }`}
               style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
             />
           </div>
@@ -736,7 +753,17 @@ export function Workbench(props: {
       </header>
 
       <div className="wb-panel__body">
-        {!resultText && resultImages.length === 0 ? (
+        {contentBrief ? (
+          <details className="wb-brief" open={briefOpen} onToggle={(e) => setBriefOpen((e.target as HTMLDetailsElement).open)}>
+            <summary>{formatBriefForDisplay(contentBrief).title}</summary>
+            <ul className="wb-brief__list">
+              {formatBriefForDisplay(contentBrief).lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {!resultText && resultImages.length === 0 && !contentBrief ? (
           <div className="wb-result-placeholder">
             <p>还没有结果</p>
             <p className="muted">在左侧填好素材后点「开始仿写」，文案和图片会出现在这里。</p>

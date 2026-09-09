@@ -1,4 +1,6 @@
 import type { ImageMode, Platform, TextMode } from './types'
+import type { ContentBrief } from './contentBrief'
+import { briefToPromptBlock } from './contentBrief'
 import type { PromptPack, TempPromptRules } from './promptDefaults'
 import {
   enabledRuleTexts,
@@ -21,6 +23,7 @@ export function assembleTextSystemPrompt(options: {
   mode: TextMode
   platform?: Platform
   tempText?: string
+  brief?: ContentBrief
 }): string {
   const key = options.mode === 'polish' ? 'textPolish' : 'textRewrite'
   const scope = options.mode === 'polish' ? 'text_polish' : 'text_rewrite'
@@ -34,6 +37,9 @@ export function assembleTextSystemPrompt(options: {
   return joinBlocks([
     base,
     platformHint(options.platform),
+    options.brief
+      ? `图文理解（必须遵守其中的文案策略）：\n${briefToPromptBlock(options.brief)}`
+      : '',
     saved.length ? `补充限定：\n- ${saved.join('\n- ')}` : '',
     temp.length ? `本次临时限定：\n- ${temp.join('\n- ')}` : ''
   ])
@@ -46,6 +52,7 @@ export function assembleImagePrompts(options: {
   copyHint: string
   variation: string
   temp?: TempPromptRules
+  brief?: ContentBrief
 }): { positive: string; negative: string } {
   const useI2i = options.hasReference && options.mode !== 't2i'
   const key = useI2i ? 'imageI2i' : 'imageT2i'
@@ -63,15 +70,25 @@ export function assembleImagePrompts(options: {
     .map((l) => l.trim())
     .filter(Boolean)
 
+  const briefBlock = options.brief
+    ? `图文理解（必须遵守其中的生图策略）：\n${briefToPromptBlock(options.brief)}`
+    : ''
+
   const positive = joinBlocks([
     base,
     `本次构图变化：${options.variation}`,
-    `内容氛围参考（不要把文字画进图里）：${options.copyHint}`,
+    briefBlock,
+    options.hasReference
+      ? `文案卖点摘要（服从生图策略，勿与参考图主体冲突）：${options.copyHint}`
+      : `内容氛围参考（不要把文字画进图里；服从生图策略）：${options.copyHint}`,
     saved.length ? `补充限定：\n- ${saved.join('\n- ')}` : '',
     tempImage.length ? `本次临时限定：\n- ${tempImage.join('\n- ')}` : ''
   ])
 
-  const negative = [negBase, ...negSaved, ...negTemp].filter(Boolean).join('，')
+  const avoidFromBrief = options.brief?.avoid ?? []
+  const negative = [negBase, ...negSaved, ...negTemp, ...avoidFromBrief]
+    .filter(Boolean)
+    .join('，')
 
   return { positive, negative }
 }

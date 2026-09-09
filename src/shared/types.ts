@@ -55,6 +55,8 @@ export interface AppConfig {
   theme: ThemeId
   textModel: string
   imageModel: string
+  /** 图文理解（多模态）模型 */
+  understandModel: string
   imageCountDefault: number
   imageModeDefault: ImageMode
   textModeDefault: TextMode
@@ -126,6 +128,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   theme: 'ink-teal',
   textModel: 'qwen-plus',
   imageModel: 'qwen-image-2.0',
+  understandModel: 'qwen-vl-plus',
   imageCountDefault: 3,
   imageModeDefault: 'mixed',
   textModeDefault: 'rewrite',

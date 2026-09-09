@@ -892,6 +892,28 @@ button:disabled {
   background: var(--bg);
 }
 
+.wb-brief {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.wb-brief summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wb-brief__list {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
 .progress-label {
   display: flex;
   justify-content: space-between;

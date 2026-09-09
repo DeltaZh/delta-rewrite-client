@@ -1,5 +1,6 @@
 import { getApiKey } from '../keyStore'
 import { ChatMessage, Platform, PromptPack, TempPromptRules, TextMode } from '../../shared/types'
+import type { ContentBrief } from '../../shared/contentBrief'
 import { assembleTextSystemPrompt } from '../../shared/promptAssemble'
 import { mapProviderError } from './errors'
 
@@ -17,13 +18,15 @@ export async function rewriteText(options: {
   sourceContent: string
   promptPack: PromptPack
   tempRules?: TempPromptRules
+  brief?: ContentBrief
   onChunk?: (text: string) => void
 }): Promise<{ text: string; usage: TextUsage }> {
   const system = assembleTextSystemPrompt({
     pack: options.promptPack,
     mode: options.mode,
     platform: options.platform,
-    tempText: options.tempRules?.text
+    tempText: options.tempRules?.text,
+    brief: options.brief
   })
   const messages: ChatMessage[] = [
     { role: 'system', content: system },
